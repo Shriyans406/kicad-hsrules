@@ -1,0 +1,1 @@
+"""hsrules: KiCad high-speed rule generator and board checker."""
