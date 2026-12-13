@@ -1,0 +1,4 @@
+(version 1)
+
+(rule "arc length probe"
+	(constraint length (max 1mm)))
