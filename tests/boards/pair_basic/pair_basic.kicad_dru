@@ -1,0 +1,23 @@
+(version 1)
+
+# phase 0 hand-written rules, one per constraint type to confirm each fires in KiCad 10
+
+(rule "usb skew"
+	(condition "A.inDiffPair('/USB')")
+	(constraint skew (max 0.15mm) (within_diff_pairs)))
+
+(rule "usb via count"
+	(condition "A.inDiffPair('/USB')")
+	(constraint via_count (max 1)))
+
+(rule "usb track width"
+	(condition "A.inDiffPair('/USB')")
+	(constraint track_width (min 0.25mm)))
+
+(rule "usb pair gap"
+	(condition "A.inDiffPair('/USB')")
+	(constraint diff_pair_gap (min 0.2mm)))
+
+(rule "usb length cap"
+	(condition "A.inDiffPair('/USB')")
+	(constraint length (max 52mm)))
