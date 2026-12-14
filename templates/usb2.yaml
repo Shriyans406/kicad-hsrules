@@ -1,0 +1,87 @@
+schema_version: 1
+interface: usb2
+title: USB 2.0 (low, full and high speed)
+
+# Every number in "rules" must name at least one entry from "sources".
+# verified: false means nobody has yet checked the number against a primary
+# document (the USB 2.0 specification or the chip datasheet).
+sources:
+  usb2_spec:
+    title: Universal Serial Bus Specification, Revision 2.0 (Chapter 7, Electrical)
+    kind: primary
+  cadence_impedance:
+    title: Cadence, Impedance Matching for USB Interfaces in PCBs
+    url: https://resources.pcb.cadence.com/blog/2024-impedance-matching-for-usb-interfaces-in-pcbs
+    kind: secondary
+  cadence_guidelines:
+    title: Cadence, 2025 USB Design Guidelines
+    url: https://resources.pcb.cadence.com/blog/2025-usb-design-guidelines
+    kind: secondary
+  altium_usb2:
+    title: Altium, Routing Requirements for a USB Interface on a 2-Layer PCB
+    url: https://resources.altium.com/p/routing-requirements-usb-20-2-layer-pcb
+    kind: secondary
+  qualcomm_usb:
+    title: Qualcomm, USB layout guidance (80-WL740-3)
+    url: https://docs.qualcomm.com/doc/80-WL740-3/topic/usb.html
+    kind: secondary
+
+pairs:
+  - id: data
+    description: D+ and D- data pair
+    suffixes:
+      - ["_P", "_N"]
+      - ["_DP", "_DM"]
+      - ["D+", "D-"]
+
+rules:
+  - id: diff_impedance
+    kind: impedance
+    applies_to: data
+    value: 90
+    unit: ohm
+    tolerance_percent: 15
+    sources: [usb2_spec, cadence_impedance]
+    confidence: secondary
+    verified: false
+    note: Some chip datasheets tighten this to 10 percent. Check yours.
+
+  - id: single_ended_impedance
+    kind: impedance
+    applies_to: data
+    value: 45
+    unit: ohm
+    tolerance_percent: 15
+    sources: [cadence_impedance]
+    confidence: secondary
+    verified: false
+
+  - id: intra_pair_skew_hs
+    kind: skew
+    applies_to: data
+    value: 100
+    unit: ps
+    sources: [altium_usb2, cadence_guidelines]
+    confidence: secondary
+    verified: false
+    note: High speed only. Sources quote about 100 ps. Full speed is looser (1 to 5 ns).
+
+  - id: via_count
+    kind: via_count
+    applies_to: data
+    value: 2
+    unit: count
+    sources: [qualcomm_usb]
+    confidence: project_policy
+    verified: false
+    note: Sources only say "minimise vias". The number 2 is a project default. Change it if you disagree.
+
+  - id: reference_plane
+    kind: reference_plane
+    applies_to: data
+    value: true
+    unit: bool
+    sources: [qualcomm_usb]
+    confidence: secondary
+    verified: false
+    note: Keep a complete ground plane under the pair.
