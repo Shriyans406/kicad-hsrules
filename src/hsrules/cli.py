@@ -3,7 +3,8 @@ from pathlib import Path
 
 import click
 
-from .generate import build_dru, delay_ps_per_mm, find_pairs
+from .generate import Stackup, build_dru, delay_ps_per_mm, find_pairs
+from .impedance import ImpedanceError, impedance, width_for_impedance
 from .lengths import net_lengths
 from .reader import load_board
 from .template import TemplateError, load_template
@@ -77,34 +78,81 @@ def template_show(path):
 @click.option("--match", default="*", show_default=True,
               help="Only use pairs whose positive net matches this pattern, e.g. '*USB*'.")
 @click.option("--er", default=4.3, show_default=True, type=click.FloatRange(1, 15),
-              help="Relative permittivity of the board material, used to turn ps into mm.")
+              help="Relative permittivity of the board material.")
 @click.option("-o", "--output", type=click.Path(dir_okay=False),
               help="Where to write the rules. Default: next to the board, same name, .kicad_dru.")
 @click.option("--force", is_flag=True, help="Overwrite the output file if it exists.")
-def generate(template_path, pcb, match, er, output, force):
+@click.option("--structure", type=click.Choice(["microstrip", "stripline"]),
+              help="Trace type: microstrip (outer layer) or stripline (inner layer). Turns on width rules.")
+@click.option("--h", "height", type=click.FloatRange(min=0, min_open=True),
+              help="mm from the trace layer to its plane (microstrip), or between the two planes (stripline).")
+@click.option("--copper", default=0.035, show_default=True, type=click.FloatRange(min=0),
+              help="Copper thickness in mm.")
+@click.option("--gap", type=click.FloatRange(min=0, min_open=True),
+              help="mm between the two traces of a pair. Needed for differential width rules.")
+def generate(template_path, pcb, match, er, output, force, structure, height, copper, gap):
     """Write a KiCad .kicad_dru rules file for the nets of a board."""
     try:
-        t = load_template(template_path)
+        tpl = load_template(template_path)
     except TemplateError as e:
         click.echo(f"INVALID  {template_path}")
         for problem in e.problems:
             click.echo(f"  - {problem}")
         raise SystemExit(1)
+    if (structure is None) != (height is None):
+        raise click.UsageError("--structure and --h must be given together")
+    stackup = Stackup(structure, height, copper, gap) if structure else None
+    needs_gap = any(r.kind == "impedance" and r.mode == "differential" for r in tpl.rules)
+    if stackup and needs_gap and gap is None:
+        raise click.UsageError("--gap is required: the template has a differential impedance rule")
     model = load_board(pcb)
-    pairs = find_pairs(t, model.nets.values(), match)
+    pairs = find_pairs(tpl, model.nets.values(), match)
     if not pairs:
         names = sorted(n for n in model.nets.values() if n)
         raise click.ClickException(
-            f"No net pairs matching template '{t.interface}' and pattern '{match}'. "
+            f"No net pairs matching template '{tpl.interface}' and pattern '{match}'. "
             f"Nets on the board: {', '.join(names[:12]) or '(none)'}")
     out = Path(output) if output else Path(pcb).with_suffix(".kicad_dru")
     if out.exists() and not force:
         raise click.ClickException(f"{out} already exists. Use --force to overwrite it, or -o to write elsewhere.")
-    out.write_text(build_dru(t, pairs, er), encoding="utf-8", newline="\n")
+    try:
+        text = build_dru(tpl, pairs, er, stackup)
+    except ImpedanceError as e:
+        raise click.ClickException(str(e))
+    out.write_text(text, encoding="utf-8", newline="\n")
     for p in pairs:
         click.echo(f"pair  {p.positive}  {p.negative}")
-    unverified = sum(1 for r in t.rules if not r.verified)
     click.echo(f"wrote {out}")
     click.echo(f"assumed er {er:g} = {delay_ps_per_mm(er):.3f} ps/mm")
+    if stackup is None:
+        click.echo("no stack-up given: no track width rules written (use --structure and --h)")
+    unverified = sum(1 for r in tpl.rules if not r.verified)
     if unverified:
-        click.echo(f"warning: {unverified} of {len(t.rules)} template rules are not verified against a primary source")
+        click.echo(f"warning: {unverified} of {len(tpl.rules)} template rules are not verified against a primary source")
+
+
+@main.command("impedance")
+@click.option("--structure", required=True, type=click.Choice(["microstrip", "stripline"]))
+@click.option("--mode", required=True, type=click.Choice(["single_ended", "differential"]))
+@click.option("--h", "height", required=True, type=click.FloatRange(min=0, min_open=True),
+              help="mm to the plane (microstrip), or between the two planes (stripline).")
+@click.option("--er", default=4.3, show_default=True, type=click.FloatRange(1, 15))
+@click.option("--copper", default=0.035, show_default=True, type=click.FloatRange(min=0))
+@click.option("--gap", type=click.FloatRange(min=0, min_open=True),
+              help="mm between the two traces (differential only).")
+@click.option("--target", type=float, help="Impedance in ohms: print the width that gives it.")
+@click.option("--width", type=float, help="Trace width in mm: print the impedance it gives.")
+def impedance_cmd(structure, mode, height, er, copper, gap, target, width):
+    """Approximate impedance calculator: width for a target, or impedance for a width."""
+    if (target is None) == (width is None):
+        raise click.UsageError("give exactly one of --target and --width")
+    try:
+        if target is not None:
+            w = width_for_impedance(structure, mode, target, height, er, copper, gap)
+            click.echo(f"width for {target:g} ohm: {w:.3f} mm")
+        else:
+            z = impedance(structure, mode, width, height, er, copper, gap)
+            click.echo(f"impedance at {width:g} mm: {z:.1f} ohm")
+    except ImpedanceError as e:
+        raise click.ClickException(str(e))
+    click.echo("approximate (closed-form formulas): confirm with your board house's calculator")

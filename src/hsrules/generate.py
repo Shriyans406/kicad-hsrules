@@ -3,6 +3,7 @@ import fnmatch
 import math
 from dataclasses import dataclass
 
+from .impedance import width_for_impedance
 from .template import Rule, Template
 
 MM_PER_PS_IN_VACUUM = 0.299792458
@@ -11,6 +12,15 @@ MM_PER_PS_IN_VACUUM = 0.299792458
 def delay_ps_per_mm(er: float) -> float:
     """Signal delay per millimetre in a material with relative permittivity er."""
     return math.sqrt(er) / MM_PER_PS_IN_VACUUM
+
+
+@dataclass(frozen=True)
+class Stackup:
+    """The few numbers about the board that the impedance formulas need."""
+    structure: str          # "microstrip" (outer layer) or "stripline" (inner layer)
+    h: float                # mm: distance to the plane (microstrip) or plane to plane (stripline)
+    t: float = 0.035        # mm: copper thickness
+    gap: float | None = None  # mm: gap between the two traces of a pair
 
 
 @dataclass(frozen=True)
@@ -64,7 +74,50 @@ def _constraint(rule: Rule, er: float) -> str | None:
     return None
 
 
-def build_dru(template: Template, pairs: list[PairNets], er: float = 4.3) -> str:
+def _up(x: float) -> float:
+    return math.ceil(x * 1000 - 1e-9) / 1000
+
+
+def _impedance_lines(rule: Rule, template: Template, er: float, stackup: Stackup | None,
+                     condition: str, pair: PairNets) -> list[str]:
+    """Rule text (or comments) for one impedance rule of the template."""
+    tag = f"{rule.id}: "
+    if stackup is None:
+        return [f"# {tag}no stack-up given (use --structure and --h), so no width rule was written"]
+    has_diff = any(r.kind == "impedance" and r.mode == "differential" and r.applies_to == rule.applies_to
+                   for r in template.rules)
+    if rule.mode == "single_ended" and has_diff:
+        return [f"# {tag}information only, the differential rule sets the width"]
+    if rule.mode == "differential" and stackup.gap is None:
+        raise ValueError("a gap is required to turn a differential impedance into a width")
+    gap = stackup.gap if rule.mode == "differential" else None
+    args = (stackup.structure, rule.mode)
+    kw = dict(h=stackup.h, er=er, t=stackup.t, s=gap)
+    nominal = width_for_impedance(*args, rule.value, **kw)
+    layer = "outer" if stackup.structure == "microstrip" else "inner"
+    parts = [f"(opt {nominal:.3f}mm)"]
+    if rule.tolerance_percent:
+        tol = rule.tolerance_percent / 100
+        narrow = width_for_impedance(*args, rule.value * (1 + tol), **kw)
+        wide = width_for_impedance(*args, rule.value * (1 - tol), **kw)
+        parts = [f"(min {_up(narrow):.3f}mm)", f"(opt {nominal:.3f}mm)", f"(max {_round_down(wide):.3f}mm)"]
+    constraints = [f"(constraint track_width {' '.join(parts)})"]
+    if gap is not None:
+        constraints.append(f"(constraint diff_pair_gap (opt {gap:.3f}mm))")
+    lines = [
+        f"# {tag}approximate width {nominal:.3f} mm for {rule.value:g} ohm ({rule.mode.replace('_', ' ')}), "
+        f"{stackup.structure}, h {stackup.h:g} mm, er {er:g}. Confirm with your board house's calculator.",
+        f'(rule "{template.interface} {rule.id} {pair.positive}"',
+        f'\t(layer {layer})',
+        f'\t(condition "{condition}")',
+    ]
+    lines += [f"\t{c}" for c in constraints]
+    lines[-1] += ")"
+    return lines
+
+
+def build_dru(template: Template, pairs: list[PairNets], er: float = 4.3,
+              stackup: Stackup | None = None) -> str:
     unverified = sum(1 for r in template.rules if not r.verified)
     lines = [
         "(version 1)",
@@ -82,6 +135,9 @@ def build_dru(template: Template, pairs: list[PairNets], er: float = 4.3) -> str
                 continue
             status = "verified" if rule.verified else "UNVERIFIED"
             lines.append(f"# {rule.id}: {rule.confidence}, {status}, sources: {', '.join(rule.sources)}")
+            if rule.kind == "impedance":
+                lines += _impedance_lines(rule, template, er, stackup, condition, pair)
+                continue
             constraint = _constraint(rule, er)
             if constraint is None:
                 lines.append(f"# {rule.id}: no KiCad rule for this kind ({rule.kind}), checked by hsrules check later")
