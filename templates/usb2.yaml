@@ -37,6 +37,7 @@ pairs:
 rules:
   - id: diff_impedance
     kind: impedance
+    mode: differential
     applies_to: data
     value: 90
     unit: ohm
@@ -48,6 +49,7 @@ rules:
 
   - id: single_ended_impedance
     kind: impedance
+    mode: single_ended
     applies_to: data
     value: 45
     unit: ohm

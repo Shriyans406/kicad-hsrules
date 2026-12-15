@@ -12,6 +12,7 @@ KIND_UNITS = {
     "length": {"mm"},
     "reference_plane": {"bool"},
 }
+MODES = {"single_ended", "differential"}
 CONFIDENCE = {"primary", "secondary", "project_policy"}
 SOURCE_KINDS = {"primary", "secondary"}
 
@@ -51,6 +52,7 @@ class Rule:
     verified: bool
     tolerance_percent: float | None = None
     note: str = ""
+    mode: str = ""
 
 
 @dataclass
@@ -149,7 +151,14 @@ def load_template(path) -> Template:
                 problems.append(f"{label}: value must be true")
         elif not _is_number(value) or value <= 0:
             problems.append(f"{label}: value must be a number greater than 0")
+        mode = r.get("mode")
+        if kind == "impedance":
+            if mode not in MODES:
+                problems.append(f"{label}: mode must be one of {sorted(MODES)}")
+        elif mode is not None:
+            problems.append(f"{label}: mode only applies to impedance")
         tol = r.get("tolerance_percent")
+
         if tol is not None:
             if kind != "impedance":
                 problems.append(f"{label}: tolerance_percent only applies to impedance")
@@ -171,7 +180,8 @@ def load_template(path) -> Template:
         rules.append(Rule(
             id=rid, kind=str(kind), applies_to=str(r.get("applies_to")), value=value,
             unit=str(unit), sources=list(src), confidence=str(r.get("confidence")),
-            verified=bool(r.get("verified")), tolerance_percent=tol, note=str(r.get("note", ""))))
+            verified=bool(r.get("verified")), tolerance_percent=tol, note=str(r.get("note", "")),
+            mode=str(mode or "")))
 
     if problems:
         raise TemplateError(problems)
