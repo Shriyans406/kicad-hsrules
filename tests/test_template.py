@@ -57,3 +57,11 @@ def test_all_problems_reported_at_once(tmp_path):
     text = problems_of(p)
     assert "sources is required" in text and "unit for impedance" in text
     
+def test_impedance_rule_needs_a_mode(tmp_path):
+    p = mutated(tmp_path, lambda d: d["rules"][0].pop("mode"))
+    assert "mode must be one of" in problems_of(p)
+
+
+def test_mode_only_allowed_on_impedance(tmp_path):
+    p = mutated(tmp_path, lambda d: d["rules"][2].update(mode="differential"))
+    assert "mode only applies to impedance" in problems_of(p)

@@ -6,7 +6,7 @@ import pytest
 from click.testing import CliRunner
 
 from hsrules.cli import main
-from hsrules.generate import PairNets, build_dru, delay_ps_per_mm, find_pairs
+from hsrules.generate import PairNets, Stackup, build_dru, delay_ps_per_mm, find_pairs
 from hsrules.reader import load_board
 from hsrules.template import load_template
 
@@ -77,3 +77,47 @@ def test_generated_rules_fire_in_kicad(tmp_path):
     text = report.read_text(encoding="utf-8")
     assert "skew_out_of_range" in text
     assert "too_many_vias" in text
+
+def test_width_rule_text_for_microstrip():
+    t = load_template(USB2)
+    text = build_dru(t, [PairNets("data", "/USB_P", "/USB_N")], 4.3, Stackup("microstrip", 0.2, 0.035, 0.2))
+    assert "(layer outer)" in text
+    assert "(constraint track_width (min 0.218mm) (opt 0.293mm) (max 0.397mm))" in text
+    assert "(constraint diff_pair_gap (opt 0.200mm))" in text
+    assert "information only" in text
+
+
+def test_stripline_rule_goes_on_inner_layers():
+    t = load_template(USB2)
+    text = build_dru(t, [PairNets("data", "/USB_P", "/USB_N")], 4.3, Stackup("stripline", 0.4, 0.035, 0.2))
+    assert "(layer inner)" in text
+
+
+def test_no_stackup_means_no_width_rule():
+    t = load_template(USB2)
+    text = build_dru(t, [PairNets("data", "/USB_P", "/USB_N")])
+    assert "track_width" not in text and "no stack-up given" in text
+
+
+def test_gap_is_required_with_a_stackup(tmp_path):
+    board = tmp_path / "b.kicad_pcb"
+    shutil.copy(BOARDS / "pair_basic" / "pair_basic.kicad_pcb", board)
+    r = CliRunner().invoke(main, ["generate", "--template", str(USB2), "--pcb", str(board),
+                                  "--structure", "microstrip", "--h", "0.2"])
+    assert r.exit_code != 0 and "--gap is required" in r.output
+
+
+@pytest.mark.skipif(not Path(KICAD_CLI).exists(), reason="kicad-cli not found")
+def test_width_rule_fires_in_kicad(tmp_path):
+    board = tmp_path / "usb_skewed.kicad_pcb"
+    for ext in (".kicad_pcb", ".kicad_pro"):
+        shutil.copy(BOARDS / "usb_skewed" / f"usb_skewed{ext}", tmp_path / f"usb_skewed{ext}")
+    r = CliRunner().invoke(main, ["generate", "--template", str(USB2), "--pcb", str(board),
+                                  "--structure", "microstrip", "--h", "0.2", "--gap", "0.2"])
+    assert r.exit_code == 0, r.output
+    report = tmp_path / "drc.rpt"
+    subprocess.run([KICAD_CLI, "pcb", "drc", "--severity-all", "-o", str(report), str(board)],
+                   check=True, capture_output=True)
+    text = report.read_text(encoding="utf-8")
+    assert "min width 0.2180 mm; actual 0.2000 mm" in text
+    assert "skew_out_of_range" in text
