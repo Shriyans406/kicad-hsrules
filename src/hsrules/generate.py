@@ -72,6 +72,11 @@ def _constraint(rule: Rule, er: float) -> str | None:
     """The KiCad constraint text for a rule, or None if KiCad cannot enforce it."""
     if rule.kind == "skew":
         return f"(constraint skew (max {skew_limit_mm(rule, er):.3f}mm))"
+    if rule.kind == "via_count":
+        return f"(constraint via_count (max {int(rule.value)}))"
+    if rule.kind == "length":
+        return f"(constraint length (max {_round_down(rule.value):.3f}mm))"
+    return None
 
 
 def _up(x: float) -> float:
