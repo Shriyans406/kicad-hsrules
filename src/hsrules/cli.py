@@ -1,8 +1,11 @@
 """Command line entry point: hsrules lengths BOARD.kicad_pcb"""
+import json
+from dataclasses import asdict
 from pathlib import Path
 
 import click
 
+from .check import check_board
 from .generate import Stackup, build_dru, delay_ps_per_mm, find_pairs
 from .impedance import ImpedanceError, impedance, width_for_impedance
 from .lengths import net_lengths
@@ -156,3 +159,33 @@ def impedance_cmd(structure, mode, height, er, copper, gap, target, width):
     except ImpedanceError as e:
         raise click.ClickException(str(e))
     click.echo("approximate (closed-form formulas): confirm with your board house's calculator")
+
+@main.command()
+@click.option("--template", "template_path", required=True,
+              type=click.Path(exists=True, dir_okay=False), help="Interface template (YAML).")
+@click.option("--pcb", required=True, type=click.Path(exists=True, dir_okay=False))
+@click.option("--match", default="*", show_default=True, help="Only pairs whose positive net matches this pattern.")
+@click.option("--er", default=4.3, show_default=True, type=click.FloatRange(1, 15),
+              help="Relative permittivity, used to turn ps limits into mm.")
+@click.option("--json", "as_json", is_flag=True, help="Print the result as JSON.")
+def check(template_path, pcb, match, er, as_json):
+    """Check a routed board against a template. Exit code 1 if any rule fails."""
+    try:
+        tpl = load_template(template_path)
+    except TemplateError as e:
+        raise click.ClickException("; ".join(e.problems))
+    findings, skipped = check_board(tpl, load_board(pcb), er, match)
+    if not findings:
+        raise click.ClickException(f"No net pairs matching template '{tpl.interface}' and pattern '{match}'.")
+    failed = [f for f in findings if not f.ok]
+    if as_json:
+        click.echo(json.dumps({"ok": not failed, "findings": [asdict(f) for f in findings],
+                               "not_checked": skipped}, indent=2))
+    else:
+        for f in findings:
+            value = lambda x: f"{x:.3f} {f.unit}" if f.unit else f"{x:g}"
+            click.echo(f"{'PASS' if f.ok else 'FAIL'}  {f.rule}  {f.pair}  {f.what} {value(f.actual)}  limit {value(f.limit)}")
+        if skipped:
+            click.echo(f"not checked yet: {', '.join(skipped)}")
+        click.echo(f"{len(failed)} of {len(findings)} checks failed")
+    raise SystemExit(1 if failed else 0)
