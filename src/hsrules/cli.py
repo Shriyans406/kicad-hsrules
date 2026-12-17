@@ -8,13 +8,14 @@ from rich.markup import escape
 
 from .check import check_board
 from .generate import Stackup, build_dru, delay_ps_per_mm, find_pairs
-from .kicad import run_drc
+from .kicad import find_kicad_cli, run_drc
 from .impedance import ImpedanceError, impedance, width_for_impedance
 from .lengths import net_lengths
+from .menu import choose
 from .reader import load_board
 from .settings import load_settings, save_settings
 from .template import TemplateError, builtin_names, find_template, load_template
-from .ui import ask, console, hint, table
+from .ui import ask, console, hint, interactive, table
 
 
 def _template(spec):
@@ -59,16 +60,31 @@ def _ask_stack(layer, height, gap, er, copper, single):
     return layer, height, gap, _er(er), s["copper"] if copper is None else copper
 
 
-@click.group()
+@click.group(invoke_without_command=True)
 @click.version_option(package_name="hsrules")
-def main():
+@click.pass_context
+def main(ctx):
     """hsrules: KiCad high-speed rule generator and board checker.
 
     \b
     Start here:  hsrules setup                 tell it about your board once
                  hsrules rules BOARD           write the KiCad rules file
                  hsrules check BOARD           check the routed board
+    Or just run  hsrules  for a guided menu.
     """
+    if ctx.invoked_subcommand is None:
+        if not interactive():
+            click.echo(ctx.get_help())
+            return
+        while (words := choose()) is not None:
+            try:
+                main.main(words, standalone_mode=False)
+            except click.ClickException as e:
+                e.show()
+            except SystemExit:
+                pass  # a failed check is a result here, not a reason to close the menu
+            except click.Abort:
+                break
 
 
 @main.command()
@@ -268,3 +284,18 @@ def drc(board):
         return
     table("KiCad violations", ["type", "count"], [[k, v] for k, v in found.most_common()])
     raise SystemExit(1)
+
+
+@main.command()
+def doctor():
+    """Check that everything hsrules needs is in place."""
+    kicad = find_kicad_cli()
+    settings = Path.cwd() / "hsrules.toml"
+    rows = [
+        ["Built-in interfaces", "[ok]OK[/]" if builtin_names() else "[bad]MISSING[/]", ", ".join(builtin_names())],
+        ["KiCad (kicad-cli)", "[ok]OK[/]" if kicad else "[warn]NOT FOUND[/]",
+         escape(kicad) if kicad else "Needed only for  hsrules drc . Install KiCad 8 or newer."],
+        ["Saved settings", "[ok]OK[/]" if settings.exists() else "[warn]NONE YET[/]",
+         escape(str(settings)) if settings.exists() else "Run  hsrules setup"],
+    ]
+    table("hsrules doctor", ["check", "status", "detail"], rows)
