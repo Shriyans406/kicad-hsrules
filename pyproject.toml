@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hsrules"
-version = "0.1.0"
+dynamic = ["version"]
 description = "KiCad high-speed rule generator and board checker"
 requires-python = ">=3.11"
-dependencies = ["kiutils==1.4.8", "shapely==2.2.0", "PyYAML==6.0.4", "click==8.5.1"]
+dependencies = ["kiutils==1.4.8", "shapely==2.2.0", "PyYAML==6.0.4", "click==8.5.1", "rich>=13"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
@@ -17,6 +17,9 @@ hsrules = "hsrules.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.dynamic]
+version = {attr = "hsrules.__version__"}
 
 [tool.setuptools.package-data]
 hsrules = ["templates/*.yaml"]
