@@ -20,7 +20,9 @@ def ask(label, value=None, flag=None, default=None, kind=str, choices=None):
     if value is not None:
         return value
     if not interactive():
-        raise click.UsageError(f"{flag or label} is required")
+        if default is None:
+            raise click.UsageError(f"{flag or label} is required")
+        return default
     extra = {} if default is None else {"default": default}
     if kind is float:
         answer = FloatPrompt.ask(f"[title]{label}[/]", console=console, **extra)

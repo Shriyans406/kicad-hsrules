@@ -10,11 +10,44 @@ from .generate import Stackup, build_dru, delay_ps_per_mm, find_pairs
 from .impedance import ImpedanceError, impedance, width_for_impedance
 from .lengths import net_lengths
 from .reader import load_board
-from .template import TemplateError, load_template
+from .settings import load_settings, save_settings
+from .template import TemplateError, builtin_names, find_template, load_template
+from .ui import ask, console, hint, table
+
 
 @click.group()
 def main():
     """hsrules: KiCad high-speed rule generator and board checker."""
+
+
+@main.command()
+@click.option("--for", "interface", help="Interface to use, for example usb2.")
+@click.option("--layer", type=click.Choice(["outer", "inner"]), help="Layer your traces are on.")
+@click.option("--height", type=float, help="mm from the trace layer to its plane (inner: plane to plane).")
+@click.option("--gap", type=float, help="mm between the two traces of a pair.")
+@click.option("--er", type=float, help="Board material permittivity. FR-4 is about 4.3.")
+@click.option("--copper", type=float, help="Copper thickness in mm.")
+def setup(interface, layer, height, gap, er, copper):
+    """Answer a few questions about your board once. Other commands remember the answers."""
+    now = load_settings()
+    values = {
+        "interface": ask("Interface", interface, "--for", now["interface"], choices=builtin_names()),
+        "layer": ask("Trace layer (outer = top or bottom, inner = between planes)", layer, "--layer",
+                     now.get("layer"), choices=["outer", "inner"]),
+        "height": ask("Height in mm (trace layer to its plane; inner layers: plane to plane)", height,
+                      "--height", now.get("height"), float),
+        "gap": ask("Gap in mm between the two traces of a pair", gap, "--gap", now.get("gap"), float),
+        "er": ask("Board material er (FR-4 is about 4.3)", er, "--er", now["er"], float),
+        "copper": ask("Copper thickness in mm (1 oz is 0.035)", copper, "--copper", now["copper"], float),
+    }
+    try:
+        find_template(values["interface"])
+    except TemplateError as e:
+        raise click.ClickException(str(e))
+    path = save_settings(values)
+    table("Saved settings", ["setting", "value"], [[k, v] for k, v in values.items()])
+    console.print(f"[ok]Saved[/] to {path}")
+    hint("Next: run  hsrules rules YOUR_BOARD.kicad_pcb")
 
 
 @main.command()

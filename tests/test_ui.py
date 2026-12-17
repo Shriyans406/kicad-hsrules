@@ -18,3 +18,7 @@ def test_table_and_hint_print_their_text(capsys):
     hint("Next: run it")
     out = capsys.readouterr().out
     assert "Results" in out and "skew" in out and "PASS" in out and "Next: run it" in out
+
+
+def test_ask_uses_the_default_when_not_in_a_terminal():
+    assert ask("Er", None, "--er", 4.3, float) == 4.3
