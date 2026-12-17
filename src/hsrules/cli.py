@@ -8,6 +8,7 @@ from rich.markup import escape
 
 from .check import check_board
 from .generate import Stackup, build_dru, delay_ps_per_mm, find_pairs
+from .kicad import run_drc
 from .impedance import ImpedanceError, impedance, width_for_impedance
 from .lengths import net_lengths
 from .reader import load_board
@@ -214,11 +215,9 @@ def lengths(board):
     if not rows:
         click.echo("No routed nets found.")
         return
-    width = max(len(r.name) for r in rows)
-    click.echo(f"{'net'.ljust(width)}  {'length mm':>10}  {'vias':>4}  layers")
-    for r in rows:
-        layers = ", ".join(f"{k} {v:.3f}" for k, v in sorted(r.per_layer.items()))
-        click.echo(f"{r.name.ljust(width)}  {r.total:>10.3f}  {r.vias:>4}  {layers}")
+    table("Routed nets", ["net", "length mm", "vias", "layers"],
+          [[escape(r.name), f"{r.total:.3f}", r.vias,
+            ", ".join(f"{k} {v:.3f}" for k, v in sorted(r.per_layer.items()))] for r in rows])
 
 
 @main.command()
@@ -238,10 +237,34 @@ def check(board, interface, match, er, as_json):
         click.echo(json.dumps({"ok": not failed, "findings": [asdict(f) for f in findings],
                                "not_checked": skipped}, indent=2))
     else:
-        for f in findings:
-            value = lambda x: f"{x:.3f} {f.unit}" if f.unit else f"{x:g}"
-            click.echo(f"{'PASS' if f.ok else 'FAIL'}  {f.rule}  {f.pair}  {f.what} {value(f.actual)}  limit {value(f.limit)}")
+        def value(f, x):
+            return f"{x:.3f} {f.unit}" if f.unit else f"{x:g}"
+        table(f"Check: {tpl.interface}", ["result", "rule", "pair", "measured", "limit"],
+              [["[ok]PASS[/]" if f.ok else "[bad]FAIL[/]", f.rule, escape(f.pair),
+                f"{f.what} {value(f, f.actual)}", value(f, f.limit)] for f in findings])
         if skipped:
-            click.echo(f"not checked yet: {', '.join(skipped)}")
-        click.echo(f"{len(failed)} of {len(findings)} checks failed")
+            hint(f"Not checked yet: {', '.join(skipped)}")
+        if failed:
+            console.print(f"[bad]{len(failed)} of {len(findings)} checks failed.[/]")
+        else:
+            console.print(f"[ok]All {len(findings)} checks passed.[/]")
     raise SystemExit(1 if failed else 0)
+
+
+@main.command()
+@click.argument("board", type=click.Path(exists=True, dir_okay=False))
+def drc(board):
+    """Run KiCad's own design rule check (uses the .kicad_dru next to the board)."""
+    if not Path(board).with_suffix(".kicad_dru").exists():
+        console.print("[warn]No .kicad_dru next to this board. Run  hsrules rules BOARD  first.[/]")
+    try:
+        found = run_drc(board)
+    except FileNotFoundError as e:
+        raise click.ClickException(str(e))
+    except Exception as e:
+        raise click.ClickException(f"KiCad could not check the board: {e}")
+    if not found:
+        console.print("[ok]KiCad found no violations.[/]")
+        return
+    table("KiCad violations", ["type", "count"], [[k, v] for k, v in found.most_common()])
+    raise SystemExit(1)

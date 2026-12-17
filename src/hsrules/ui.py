@@ -35,8 +35,8 @@ def ask(label, value=None, flag=None, default=None, kind=str, choices=None):
 def table(title, columns, rows):
     """Print a table. Cells may use colour markup such as [ok]PASS[/]; escape data with rich.markup.escape."""
     t = Table(title=title, title_justify="left", header_style="title")
-    for column in columns:
-        t.add_column(column)
+    for i, column in enumerate(columns):
+        t.add_column(column, no_wrap=(i == 0))  # names stay in one piece; long text columns wrap
     for row in rows:
         t.add_row(*[str(cell) for cell in row])
     console.print(t)

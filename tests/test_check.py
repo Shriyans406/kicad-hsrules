@@ -43,7 +43,7 @@ def test_exit_codes_and_json():
     r = CliRunner().invoke(main, ["check", str(skewed), "--json"])
     assert r.exit_code == 1 and json.loads(r.output)["ok"] is False
     r = CliRunner().invoke(main, ["check", str(good)])
-    assert r.exit_code == 0 and "0 of 2 checks failed" in r.output
+    assert r.exit_code == 0 and "All 2 checks passed" in r.output
 
 
 @pytest.mark.skipif(not Path(KICAD_CLI).exists(), reason="kicad-cli not found")
@@ -61,3 +61,16 @@ def test_agrees_with_kicad(tmp_path, name, kicad_complains):
     ours = {f.rule: not f.ok for f in findings}
     assert ours["intra_pair_skew_hs"] == ("skew_out_of_range" in text) == kicad_complains
     assert ours["via_count"] == ("too_many_vias" in text) == kicad_complains
+
+def test_check_prints_a_table_with_pass_and_fail():
+    r = CliRunner().invoke(main, ["check", str(BOARDS / "usb_skewed" / "usb_skewed.kicad_pcb")])
+    assert r.exit_code == 1 and "FAIL" in r.output and "intra_pair_skew_hs" in r.output
+
+
+def test_drc_command_reports_kicad_violations(tmp_path):
+    for ext in (".kicad_pcb", ".kicad_pro"):
+        shutil.copy(BOARDS / "usb_skewed" / f"usb_skewed{ext}", tmp_path / f"usb_skewed{ext}")
+    board = tmp_path / "usb_skewed.kicad_pcb"
+    CliRunner().invoke(main, ["rules", str(board), "--layer", "outer", "--height", "0.2", "--gap", "0.2"])
+    r = CliRunner().invoke(main, ["drc", str(board)])
+    assert r.exit_code == 1 and "skew_out_of_range" in r.output and "too_many_vias" in r.output
