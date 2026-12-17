@@ -64,13 +64,12 @@ def test_bad_inputs_are_rejected():
 
 
 def test_impedance_command():
-    r = CliRunner().invoke(main, ["impedance", "--structure", "microstrip", "--mode", "differential",
-                                  "--h", "0.2", "--gap", "0.2", "--target", "90"])
+    r = CliRunner().invoke(main, ["width", "--ohms", "90", "--layer", "outer", "--height", "0.2", "--gap", "0.2"])
     assert r.exit_code == 0, r.output
-    assert "width for 90 ohm: 0.293 mm" in r.output
-    assert "approximate" in r.output
+    assert "0.293 mm" in r.output
+    assert "pproximate" in r.output
 
 
-def test_impedance_command_needs_exactly_one_of_target_and_width():
-    r = CliRunner().invoke(main, ["impedance", "--structure", "microstrip", "--mode", "single_ended", "--h", "0.2"])
-    assert r.exit_code != 0 and "exactly one" in r.output
+def test_ohms_command_needs_a_trace_width():
+    r = CliRunner().invoke(main, ["ohms", "--single", "--layer", "outer", "--height", "0.2"])
+    assert r.exit_code != 0 and "--trace-width is required" in r.output

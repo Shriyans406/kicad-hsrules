@@ -33,3 +33,21 @@ def test_setup_without_the_stackup_says_what_is_missing(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     r = CliRunner().invoke(main, ["setup"])
     assert r.exit_code != 0 and "--layer is required" in r.output
+
+
+def test_width_uses_saved_answers(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    save_settings({"layer": "outer", "height": 0.2, "gap": 0.2})
+    r = CliRunner().invoke(main, ["width", "--ohms", "90"])
+    assert r.exit_code == 0 and "0.293 mm" in r.output
+
+
+def test_ohms_and_interfaces_commands_run():
+    ok = CliRunner().invoke(main, ["ohms", "--trace-width", "0.293", "--layer", "outer", "--height", "0.2", "--gap", "0.2"])
+    assert ok.exit_code == 0 and "ohm" in ok.output
+    listing = CliRunner().invoke(main, ["interfaces"])
+    assert listing.exit_code == 0 and "usb2" in listing.output
+    one = CliRunner().invoke(main, ["interfaces", "usb2"])
+    assert one.exit_code == 0 and "diff_impedance" in one.output
+    bad = CliRunner().invoke(main, ["interfaces", "nope"])
+    assert bad.exit_code != 0 and "usb2" in bad.output

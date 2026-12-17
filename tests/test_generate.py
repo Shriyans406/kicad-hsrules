@@ -59,7 +59,7 @@ def test_refuses_to_overwrite(tmp_path):
     board = tmp_path / "b.kicad_pcb"
     shutil.copy(BOARDS / "pair_basic" / "pair_basic.kicad_pcb", board)
     (tmp_path / "b.kicad_dru").write_text("(version 1)\n")
-    r = CliRunner().invoke(main, ["generate", "--template", str(USB2), "--pcb", str(board)])
+    r = CliRunner().invoke(main, ["rules", str(board)])
     assert r.exit_code != 0 and "already exists" in r.output
     assert (tmp_path / "b.kicad_dru").read_text() == "(version 1)\n"
 
@@ -69,7 +69,7 @@ def test_generated_rules_fire_in_kicad(tmp_path):
     board = tmp_path / "usb_skewed.kicad_pcb"
     for ext in (".kicad_pcb", ".kicad_pro"):
         shutil.copy(BOARDS / "usb_skewed" / f"usb_skewed{ext}", tmp_path / f"usb_skewed{ext}")
-    r = CliRunner().invoke(main, ["generate", "--template", str(USB2), "--pcb", str(board)])
+    r = CliRunner().invoke(main, ["rules", str(board)])
     assert r.exit_code == 0, r.output
     report = tmp_path / "drc.rpt"
     subprocess.run([KICAD_CLI, "pcb", "drc", "--severity-all", "-o", str(report), str(board)],
@@ -102,8 +102,7 @@ def test_no_stackup_means_no_width_rule():
 def test_gap_is_required_with_a_stackup(tmp_path):
     board = tmp_path / "b.kicad_pcb"
     shutil.copy(BOARDS / "pair_basic" / "pair_basic.kicad_pcb", board)
-    r = CliRunner().invoke(main, ["generate", "--template", str(USB2), "--pcb", str(board),
-                                  "--structure", "microstrip", "--h", "0.2"])
+    r = CliRunner().invoke(main, ["rules", str(board), "--layer", "outer", "--height", "0.2"])
     assert r.exit_code != 0 and "--gap is required" in r.output
 
 
@@ -112,8 +111,7 @@ def test_width_rule_fires_in_kicad(tmp_path):
     board = tmp_path / "usb_skewed.kicad_pcb"
     for ext in (".kicad_pcb", ".kicad_pro"):
         shutil.copy(BOARDS / "usb_skewed" / f"usb_skewed{ext}", tmp_path / f"usb_skewed{ext}")
-    r = CliRunner().invoke(main, ["generate", "--template", str(USB2), "--pcb", str(board),
-                                  "--structure", "microstrip", "--h", "0.2", "--gap", "0.2"])
+    r = CliRunner().invoke(main, ["rules", str(board), "--layer", "outer", "--height", "0.2", "--gap", "0.2"])
     assert r.exit_code == 0, r.output
     report = tmp_path / "drc.rpt"
     subprocess.run([KICAD_CLI, "pcb", "drc", "--severity-all", "-o", str(report), str(board)],

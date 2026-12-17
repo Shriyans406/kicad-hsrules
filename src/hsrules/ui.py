@@ -7,7 +7,7 @@ from rich.prompt import FloatPrompt, Prompt
 from rich.table import Table
 from rich.theme import Theme
 
-console = Console(theme=Theme({"ok": "bold green", "bad": "bold red", "hint": "dim", "title": "bold cyan"}),
+console = Console(theme=Theme({"ok": "bold green", "bad": "bold red", "warn": "yellow", "hint": "dim", "title": "bold cyan"}),
                   highlight=False)
 
 

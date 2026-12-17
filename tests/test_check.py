@@ -40,9 +40,9 @@ def test_pair_basic_passes():
 def test_exit_codes_and_json():
     skewed = BOARDS / "usb_skewed" / "usb_skewed.kicad_pcb"
     good = BOARDS / "pair_basic" / "pair_basic.kicad_pcb"
-    r = CliRunner().invoke(main, ["check", "--template", str(USB2), "--pcb", str(skewed), "--json"])
+    r = CliRunner().invoke(main, ["check", str(skewed), "--json"])
     assert r.exit_code == 1 and json.loads(r.output)["ok"] is False
-    r = CliRunner().invoke(main, ["check", "--template", str(USB2), "--pcb", str(good)])
+    r = CliRunner().invoke(main, ["check", str(good)])
     assert r.exit_code == 0 and "0 of 2 checks failed" in r.output
 
 
@@ -52,7 +52,7 @@ def test_agrees_with_kicad(tmp_path, name, kicad_complains):
     board = tmp_path / f"{name}.kicad_pcb"
     for ext in (".kicad_pcb", ".kicad_pro"):
         shutil.copy(BOARDS / name / f"{name}{ext}", tmp_path / f"{name}{ext}")
-    CliRunner().invoke(main, ["generate", "--template", str(USB2), "--pcb", str(board)])
+    CliRunner().invoke(main, ["rules", str(board)])
     report = tmp_path / "drc.rpt"
     subprocess.run([KICAD_CLI, "pcb", "drc", "--severity-all", "-o", str(report), str(board)],
                    check=True, capture_output=True)
