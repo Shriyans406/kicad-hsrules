@@ -50,13 +50,13 @@ def _structure(layer):
 
 
 def _ask_stack(layer, height, gap, er, copper, single):
-    """Ask for any missing board number (the saved answer is the default)."""
+    """Use the flag, else the saved answer, and ask only when neither exists."""
     s = load_settings()
-    layer = ask("Trace layer (outer or inner)", layer, "--layer", s.get("layer"), choices=["outer", "inner"])
-    height = ask("Height in mm (trace layer to its plane; inner: plane to plane)", height, "--height",
-                 s.get("height"), float)
+    layer = ask("Trace layer (outer or inner)", layer or s.get("layer"), "--layer", choices=["outer", "inner"])
+    height = ask("Height in mm (trace layer to its plane; inner: plane to plane)",
+                 height if height is not None else s.get("height"), "--height", kind=float)
     if not single:
-        gap = ask("Gap in mm between the two traces", gap, "--gap", s.get("gap"), float)
+        gap = ask("Gap in mm between the two traces", gap if gap is not None else s.get("gap"), "--gap", kind=float)
     return layer, height, gap, _er(er), s["copper"] if copper is None else copper
 
 

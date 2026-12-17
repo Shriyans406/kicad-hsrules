@@ -51,3 +51,14 @@ def test_ohms_and_interfaces_commands_run():
     assert one.exit_code == 0 and "diff_impedance" in one.output
     bad = CliRunner().invoke(main, ["interfaces", "nope"])
     assert bad.exit_code != 0 and "usb2" in bad.output
+
+
+def test_saved_answers_are_used_without_asking(tmp_path, monkeypatch):
+    from hsrules import ui
+    from hsrules.cli import _ask_stack
+    monkeypatch.chdir(tmp_path)
+    save_settings({"layer": "outer", "height": 0.2, "gap": 0.2})
+    monkeypatch.setattr(ui, "interactive", lambda: True)  # a terminal: any question would block
+    monkeypatch.setattr(ui.Prompt, "ask", lambda *a, **k: pytest.fail("asked a question"))
+    monkeypatch.setattr(ui.FloatPrompt, "ask", lambda *a, **k: pytest.fail("asked a question"))
+    assert _ask_stack(None, None, None, None, None, False)[:3] == ("outer", 0.2, 0.2)
