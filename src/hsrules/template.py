@@ -65,6 +65,21 @@ class Template:
     rules: list[Rule] = field(default_factory=list)
 
 
+BUILTIN = Path(__file__).parent / "templates"
+
+
+def builtin_names() -> list[str]:
+    return sorted(p.stem for p in BUILTIN.glob("*.yaml"))
+
+
+def find_template(spec: str) -> Path:
+    """A template file, given its path or the name of a built-in interface such as 'usb2'."""
+    for candidate in (Path(spec), BUILTIN / f"{spec}.yaml"):
+        if candidate.is_file():
+            return candidate
+    raise TemplateError([f"no interface or file called '{spec}'. Built in: {', '.join(builtin_names())}"])
+
+
 def _is_number(x) -> bool:
     return isinstance(x, (int, float)) and not isinstance(x, bool)
 

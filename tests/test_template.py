@@ -3,9 +3,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from hsrules.template import TemplateError, load_template
+from hsrules.template import TemplateError, builtin_names, find_template, load_template
 
-USB2 = Path(__file__).parent.parent / "templates" / "usb2.yaml"
+USB2 = find_template("usb2")
 
 
 def mutated(tmp_path, change):
@@ -65,3 +65,14 @@ def test_impedance_rule_needs_a_mode(tmp_path):
 def test_mode_only_allowed_on_impedance(tmp_path):
     p = mutated(tmp_path, lambda d: d["rules"][2].update(mode="differential"))
     assert "mode only applies to impedance" in problems_of(p)
+
+def test_find_template_by_name_and_by_path(tmp_path):
+    assert find_template("usb2") == USB2
+    assert find_template(str(USB2)) == USB2
+    assert "usb2" in builtin_names()
+
+
+def test_find_template_unknown_name_lists_the_built_in_ones():
+    with pytest.raises(TemplateError) as e:
+        find_template("nope")
+    assert "usb2" in str(e.value)

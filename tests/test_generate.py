@@ -8,10 +8,10 @@ from click.testing import CliRunner
 from hsrules.cli import main
 from hsrules.generate import PairNets, Stackup, build_dru, delay_ps_per_mm, find_pairs
 from hsrules.reader import load_board
-from hsrules.template import load_template
+from hsrules.template import find_template, load_template
 
 ROOT = Path(__file__).parent.parent
-USB2 = ROOT / "templates" / "usb2.yaml"
+USB2 = find_template("usb2")
 BOARDS = Path(__file__).parent / "boards"
 KICAD_CLI = shutil.which("kicad-cli") or r"C:\Program Files\KiCad\10.0\bin\kicad-cli.exe"
 
