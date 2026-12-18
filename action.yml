@@ -1,0 +1,44 @@
+name: hsrules check
+description: Check the high-speed routing of a KiCad board
+inputs:
+  board:
+    description: Path to the .kicad_pcb file
+    required: true
+  interface:
+    description: Interface name
+    default: usb2
+  er:
+    description: Board material permittivity
+    default: "4.3"
+  ground:
+    description: Name pattern of the ground net
+    default: "*GND*"
+  report:
+    description: Where to write the web page report
+    default: hsrules-report.html
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.13"
+    - name: Install hsrules
+      shell: bash
+      run: pip install "$GITHUB_ACTION_PATH"
+    - name: Check the board
+      shell: bash
+      # inputs go through variables, so a strange file name cannot run as a command
+      env:
+        BOARD: ${{ inputs.board }}
+        INTERFACE: ${{ inputs.interface }}
+        ER: ${{ inputs.er }}
+        GROUND: ${{ inputs.ground }}
+        REPORT: ${{ inputs.report }}
+      run: hsrules check "$BOARD" --for "$INTERFACE" --er "$ER" --ground "$GROUND" --report "$REPORT"
+    - name: Keep the report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: hsrules-report
+        path: ${{ inputs.report }}
+        if-no-files-found: ignore
