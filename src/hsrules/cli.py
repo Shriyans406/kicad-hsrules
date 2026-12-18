@@ -241,11 +241,12 @@ def lengths(board):
 @click.option("--for", "interface", help="Interface to use (default: saved, or usb2).")
 @click.option("--match", default="*", show_default=True, help="Only pairs whose positive net matches this pattern.")
 @click.option("--er", type=float, help="Board material permittivity (default: saved, or 4.3).")
+@click.option("--ground", default="*GND*", show_default=True, help="Name pattern of your ground net.")
 @click.option("--json", "as_json", is_flag=True, help="Print the result as JSON.")
-def check(board, interface, match, er, as_json):
+def check(board, interface, match, er, ground, as_json):
     """Check a routed board. Exit code 1 if any rule fails."""
     tpl = _template(interface or load_settings()["interface"])
-    findings, skipped = check_board(tpl, load_board(board), _er(er), match)
+    findings, skipped = check_board(tpl, load_board(board), _er(er), match, ground)
     if not findings:
         raise click.ClickException(f"No net pairs matching '{tpl.interface}' and pattern '{match}'.")
     failed = [f for f in findings if not f.ok]
@@ -257,15 +258,16 @@ def check(board, interface, match, er, as_json):
             return f"{x:.3f} {f.unit}" if f.unit else f"{x:g}"
         table(f"Check: {tpl.interface}", ["result", "rule", "pair", "measured", "limit"],
               [["[ok]PASS[/]" if f.ok else "[bad]FAIL[/]", f.rule, escape(f.pair),
-                f"{f.what} {value(f, f.actual)}", value(f, f.limit)] for f in findings])
+                f"{f.what} {value(f, f.actual)} {f.where}".strip(), value(f, f.limit)] for f in findings])
         if skipped:
-            hint(f"Not checked yet: {', '.join(skipped)}")
+            hint(f"Not checked: {', '.join(skipped)}")
+        if {"reference_plane", "return_via"} & set(skipped):
+            hint("Ground checks need a filled ground zone: in KiCad press B, then save.")
         if failed:
             console.print(f"[bad]{len(failed)} of {len(findings)} checks failed.[/]")
         else:
             console.print(f"[ok]All {len(findings)} checks passed.[/]")
     raise SystemExit(1 if failed else 0)
-
 
 @main.command()
 @click.argument("board", type=click.Path(exists=True, dir_okay=False))
