@@ -19,6 +19,17 @@ class Finding:
     unit: str
     where: str = ""
 
+    def _text(self, number) -> str:
+        return f"{number:.3f} {self.unit}" if self.unit else f"{number:g}"
+
+    @property
+    def measured(self) -> str:
+        return f"{self.what} {self._text(self.actual)} {self.where}".strip()
+
+    @property
+    def allowed(self) -> str:
+        return self._text(self.limit)
+
 
 def check_board(template: Template, model: BoardModel, er: float = 4.3, match: str = "*",
                 ground: str = "*GND*"):
