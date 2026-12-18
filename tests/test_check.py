@@ -67,6 +67,7 @@ def test_check_prints_a_table_with_pass_and_fail():
     assert r.exit_code == 1 and "FAIL" in r.output and "intra_pair_skew_hs" in r.output
 
 
+@pytest.mark.skipif(not Path(KICAD_CLI).exists(), reason="kicad-cli not found")
 def test_drc_command_reports_kicad_violations(tmp_path):
     for ext in (".kicad_pcb", ".kicad_pro"):
         shutil.copy(BOARDS / "usb_skewed" / f"usb_skewed{ext}", tmp_path / f"usb_skewed{ext}")
