@@ -61,8 +61,17 @@ class Via:
 
 
 @dataclass
+class Zone:
+    net: str
+    layer: str
+    points: list[Point]  # empty if the zone has not been filled
+
+
+@dataclass
 class BoardModel:
     nets: dict[int, str] = field(default_factory=dict)
     segments: list[Segment] = field(default_factory=list)
     arcs: list[Arc] = field(default_factory=list)
     vias: list[Via] = field(default_factory=list)
+    zones: list[Zone] = field(default_factory=list)
+    copper: list[str] = field(default_factory=list)  # copper layers, top to bottom

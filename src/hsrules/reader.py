@@ -1,29 +1,102 @@
-"""Read a .kicad_pcb file into a BoardModel."""
-from kiutils.board import Board
-from kiutils.items.brditems import Arc as KArc
-from kiutils.items.brditems import Segment as KSegment
-from kiutils.items.brditems import Via as KVia
+"""Read a .kicad_pcb file into a BoardModel.
 
-from .model import Arc, BoardModel, Segment, Via
+A board file is nested lists in brackets, like (segment (start 1 2) (end 3 4) ...).
+We read only what we need: nets, tracks, vias, zones and copper layers.
+"""
+import re
+from pathlib import Path
+
+from .model import Arc, BoardModel, Segment, Via, Zone
+
+_TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|[()]|[^\s()"]+')
+
+
+def _parse(text: str) -> list:
+    """Turn the bracket text into nested Python lists."""
+    stack: list[list] = [[]]
+    for match in _TOKEN.finditer(text):
+        token = match.group()
+        if token == "(":
+            stack.append([])
+        elif token == ")":
+            if len(stack) == 1:
+                raise ValueError("unbalanced brackets")
+            done = stack.pop()
+            stack[-1].append(done)
+        elif token[0] == '"':
+            stack[-1].append(re.sub(r"\\(.)", r"\1", token[1:-1]))
+        else:
+            stack[-1].append(token)
+    root = stack[0][0] if len(stack) == 1 and stack[0] else None
+    if not isinstance(root, list) or root[:1] != ["kicad_pcb"]:
+        raise ValueError("this is not a complete KiCad board file")
+    return root
+
+
+def _all(node: list, name: str) -> list:
+    return [x for x in node if isinstance(x, list) and x and x[0] == name]
+
+
+def _values(node: list, name: str) -> list:
+    """The values after a name, so (start 1 2) gives ['1', '2']."""
+    found = _all(node, name)
+    return found[0][1:] if found else []
+
+
+def _point(node: list, name: str) -> tuple[float, float]:
+    x, y = _values(node, name)[:2]
+    return float(x), float(y)
+
+
+def _copper_order(name: str) -> int:
+    """Sort key that puts copper layers in the order they sit in the board."""
+    if name == "F.Cu":
+        return 0
+    if name == "B.Cu":
+        return 1000
+    return int(name[2:-3])  # In1.Cu, In2.Cu, ...
+
 
 def load_board(path: str) -> BoardModel:
-    raw = Board.from_file(path)
+    root = _parse(Path(path).read_text(encoding="utf-8"))
     model = BoardModel()
-    for net in raw.nets:
-        model.nets[net.number] = net.name
-    for item in raw.traceItems:
-        if isinstance(item, KSegment):
-            model.segments.append(Segment(
-                net=item.net, layer=item.layer, width=item.width,
-                start=(item.start.X, item.start.Y), end=(item.end.X, item.end.Y)))
-        elif isinstance(item, KArc):
-            model.arcs.append(Arc(
-                net=item.net, layer=item.layer, width=item.width,
-                start=(item.start.X, item.start.Y),
-                mid=(item.mid.X, item.mid.Y),
-                end=(item.end.X, item.end.Y)))
-        elif isinstance(item, KVia):
-            model.vias.append(Via(
-                net=item.net, at=(item.position.X, item.position.Y),
-                size=item.size, drill=item.drill, layers=tuple(item.layers)))
+    # Older files have a net table and refer to nets by number. KiCad 10 writes the name everywhere.
+    for entry in _all(root, "net"):
+        model.nets[int(entry[1])] = entry[2]
+    numbered = bool(model.nets)
+    numbers: dict[str, int] = {}
+
+    def number_of(item: list) -> int:
+        value = (_values(item, "net") or ["0" if numbered else ""])[0]
+        if numbered:
+            return int(value)
+        if value not in numbers:
+            numbers[value] = len(numbers) + 1
+            model.nets[numbers[value]] = value
+        return numbers[value]
+
+    for item in _all(root, "segment"):
+        model.segments.append(Segment(
+            net=number_of(item), layer=_values(item, "layer")[0], width=float(_values(item, "width")[0]),
+            start=_point(item, "start"), end=_point(item, "end")))
+    for item in _all(root, "arc"):
+        model.arcs.append(Arc(
+            net=number_of(item), layer=_values(item, "layer")[0], width=float(_values(item, "width")[0]),
+            start=_point(item, "start"), mid=_point(item, "mid"), end=_point(item, "end")))
+    for item in _all(root, "via"):
+        model.vias.append(Via(
+            net=number_of(item), at=_point(item, "at"), size=float(_values(item, "size")[0]),
+            drill=float((_values(item, "drill") or [0])[0]), layers=tuple(_values(item, "layers"))))
+    for zone in _all(root, "zone"):
+        name = model.nets.get(number_of(zone), "")
+        fills = _all(zone, "filled_polygon")
+        for fill in fills:
+            points = [(float(p[1]), float(p[2])) for p in _all(_all(fill, "pts")[0], "xy")]
+            model.zones.append(Zone(name, _values(fill, "layer")[0], points))
+        if not fills:
+            layers = _values(zone, "layers") or _values(zone, "layer")
+            model.zones.extend(Zone(name, layer, []) for layer in layers)
+    layer_table = _all(root, "layers")
+    names = [x[1] for x in layer_table[0][1:]] if layer_table else []
+    model.copper = sorted((n for n in names if n.endswith(".Cu")), key=_copper_order)
     return model
