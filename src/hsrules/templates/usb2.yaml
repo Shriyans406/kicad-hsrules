@@ -26,6 +26,10 @@ sources:
     url: https://docs.qualcomm.com/doc/80-WL740-3/topic/usb.html
     kind: secondary
 
+  project_default:
+    title: hsrules project default, not taken from any external document
+    kind: secondary
+
 pairs:
   - id: data
     description: D+ and D- data pair
@@ -87,3 +91,14 @@ rules:
     confidence: secondary
     verified: false
     note: Keep a complete ground plane under the pair.
+
+    
+  - id: return_via
+    kind: return_via
+    applies_to: data
+    value: 2
+    unit: mm
+    sources: [project_default]
+    confidence: project_policy
+    verified: false
+    note: A ground via this close to each signal via gives the return current a path. 2 mm is our default.

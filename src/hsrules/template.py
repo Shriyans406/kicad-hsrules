@@ -11,6 +11,7 @@ KIND_UNITS = {
     "via_count": {"count"},
     "length": {"mm"},
     "reference_plane": {"bool"},
+    "return_via": {"mm"},
 }
 MODES = {"single_ended", "differential"}
 CONFIDENCE = {"primary", "secondary", "project_policy"}
