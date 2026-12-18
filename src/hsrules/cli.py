@@ -1,5 +1,6 @@
 """Command line for hsrules. Run  hsrules --help  to see every command."""
 import json
+import os
 from dataclasses import asdict
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from .impedance import ImpedanceError, impedance, width_for_impedance
 from .lengths import net_lengths
 from .menu import choose
 from .reader import load_board
+from .report import github_errors, to_html, to_markdown
 from .settings import load_settings, save_settings
 from .template import TemplateError, builtin_names, find_template, load_template
 from .ui import ask, console, hint, interactive, table
@@ -243,7 +245,8 @@ def lengths(board):
 @click.option("--er", type=float, help="Board material permittivity (default: saved, or 4.3).")
 @click.option("--ground", default="*GND*", show_default=True, help="Name pattern of your ground net.")
 @click.option("--json", "as_json", is_flag=True, help="Print the result as JSON.")
-def check(board, interface, match, er, ground, as_json):
+@click.option("--report", type=click.Path(dir_okay=False), help="Also save the result as a web page, e.g. report.html.")
+def check(board, interface, match, er, ground, as_json, report):
     """Check a routed board. Exit code 1 if any rule fails."""
     tpl = _template(interface or load_settings()["interface"])
     findings, skipped = check_board(tpl, load_board(board), _er(er), match, ground)
@@ -254,11 +257,9 @@ def check(board, interface, match, er, ground, as_json):
         click.echo(json.dumps({"ok": not failed, "findings": [asdict(f) for f in findings],
                                "not_checked": skipped}, indent=2))
     else:
-        def value(f, x):
-            return f"{x:.3f} {f.unit}" if f.unit else f"{x:g}"
         table(f"Check: {tpl.interface}", ["result", "rule", "pair", "measured", "limit"],
-              [["[ok]PASS[/]" if f.ok else "[bad]FAIL[/]", f.rule, escape(f.pair),
-                f"{f.what} {value(f, f.actual)} {f.where}".strip(), value(f, f.limit)] for f in findings])
+              [["[ok]PASS[/]" if f.ok else "[bad]FAIL[/]", f.rule, escape(f.pair), escape(f.measured), f.allowed]
+               for f in findings])
         if skipped:
             hint(f"Not checked: {', '.join(skipped)}")
         if {"reference_plane", "return_via"} & set(skipped):
@@ -267,8 +268,30 @@ def check(board, interface, match, er, ground, as_json):
             console.print(f"[bad]{len(failed)} of {len(findings)} checks failed.[/]")
         else:
             console.print(f"[ok]All {len(findings)} checks passed.[/]")
+    _publish(Path(board).name, tpl, findings, skipped, report, quiet=as_json)
     raise SystemExit(1 if failed else 0)
 
+
+def _publish(name, tpl, findings, skipped, report, quiet):
+    """Write the report file, and talk to GitHub when running in a workflow."""
+    unverified = sum(not r.verified for r in tpl.rules)
+    try:
+        if report:
+            out = Path(report)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(to_html(name, tpl.interface, findings, skipped, unverified), encoding="utf-8")
+            if not quiet:
+                hint(f"Report saved to {escape(str(out))}")
+        if os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+                f.write(to_markdown(name, findings, skipped, unverified))
+    except OSError as e:
+        raise click.ClickException(f"Could not write the report: {e}")
+    if os.environ.get("GITHUB_ACTIONS") == "true" and not quiet:
+        for line in github_errors(findings):
+            click.echo(line)
+
+            
 @main.command()
 @click.argument("board", type=click.Path(exists=True, dir_okay=False))
 def drc(board):

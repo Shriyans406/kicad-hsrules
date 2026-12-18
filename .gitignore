@@ -9,3 +9,4 @@ build/
 *.lck
 *.kicad_prl
 *-backups/
+hsrules-report.html

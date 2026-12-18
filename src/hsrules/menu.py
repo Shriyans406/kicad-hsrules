@@ -17,6 +17,7 @@ CHOICES = [
     ("7", "Show the built-in interfaces", ["interfaces"], False),
     ("8", "Show the length of every net", ["lengths"], True),
     ("9", "Check my installation (doctor)", ["doctor"], False),
+    ("r", "Check a board and save a web page report", ["check", "--report", "hsrules-report.html"], True),
     ("q", "Quit", None, False),
 ]
 
