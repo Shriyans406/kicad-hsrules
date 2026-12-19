@@ -39,6 +39,7 @@ class Pair:
     id: str
     description: str
     suffixes: list[tuple[str, str]]
+    names: list[str] = field(default_factory=list)  # which nets are this interface, e.g. "*eth*"
 
 
 @dataclass
@@ -138,7 +139,11 @@ def load_template(path) -> Template:
         if not ok:
             problems.append(f"{label} ({p['id']}): suffixes must be a list of [positive, negative] text pairs")
             continue
-        pairs.append(Pair(p["id"], str(p.get("description", "")), [tuple(x) for x in suffixes]))
+            names = p.get("names") or []
+        if not (isinstance(names, list) and all(isinstance(x, str) and x for x in names)):
+            problems.append(f"{label} ({p['id']}): names must be a list of text patterns")
+            continue
+        pairs.append(Pair(p["id"], str(p.get("description", "")), [tuple(x) for x in suffixes], names))
     if not pair_ids:
         problems.append("pairs must list at least one pair")
 

@@ -28,9 +28,9 @@ def test_find_pairs_on_pair_basic():
 
 def test_find_pairs_other_suffix_styles():
     t = load_template(USB2)
-    names = ["/USB_DP", "/USB_DM", "/X_D+", "/X_D-", "/LONELY_P", "/OTHER_P", "/OTHER_N"]
+    names = ["/USB_DP", "/USB_DM", "/X_D+", "/X_D-", "/LONELY_P", "/HOST_USB_P", "/HOST_USB_N"]
     found = {(p.positive, p.negative) for p in find_pairs(t, names)}
-    assert found == {("/USB_DP", "/USB_DM"), ("/X_D+", "/X_D-"), ("/OTHER_P", "/OTHER_N")}
+    assert found == {("/USB_DP", "/USB_DM"), ("/X_D+", "/X_D-"), ("/HOST_USB_P", "/HOST_USB_N")}
 
 
 def test_match_pattern_filters():

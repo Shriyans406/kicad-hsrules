@@ -33,6 +33,13 @@ def _er(value):
         raise click.UsageError("--er must be between 1 and 15 (FR-4 is about 4.3)")
     return er
 
+def _no_pairs(model, interface, match):
+    names = sorted(n for n in model.nets.values() if n)
+    return click.ClickException(
+        f"No net pairs matching '{interface}' and pattern '{match}'. If your nets are named differently, "
+        f"pass --match, for example --match '*DATA*'. Nets on the board: {', '.join(names[:12]) or '(none)'}")
+
+
 
 def stackup_options(f):
     """The board numbers every impedance command needs. Saved answers fill in the blanks."""
@@ -137,6 +144,7 @@ def interfaces(name):
         status = "[ok]verified[/]" if r.verified else "[warn]UNVERIFIED[/]"
         rows.append([r.id, limit, r.confidence, status, ", ".join(r.sources)])
     table(f"{t.interface}: {t.title}", ["rule", "limit", "confidence", "status", "sources"], rows)
+    hint("Nets it looks for: " + escape(", ".join(x for p in t.pairs for x in p.names) or "any pair"))
     hint("UNVERIFIED means the number comes from secondary sources. Check it against the official document.")
 
 
@@ -178,16 +186,17 @@ def ohms(trace_width, single, layer, height, gap, er, copper):
 
 @main.command()
 @click.argument("board", type=click.Path(exists=True, dir_okay=False))
-@click.option("--for", "interface", help="Interface to use (default: saved, or usb2).")
-@click.option("--match", default="*", show_default=True, help="Only pairs whose positive net matches, e.g. '*USB*'.")
+@click.option("--for", "interfaces", multiple=True,
+              help="Interface to use. Repeat it for several: --for usb2 --for ethernet.")
+@click.option("--match", default="*", help="Only pairs whose positive net matches, e.g. '*USB*'.")
 @click.option("-o", "--output", type=click.Path(dir_okay=False),
               help="Where to write. Default: next to the board, same name, .kicad_dru.")
 @click.option("--force", is_flag=True, help="Overwrite the rules file if it exists.")
 @stackup_options
-def rules(board, interface, match, output, force, layer, height, gap, er, copper):
+def rules(board, interfaces, match, output, force, layer, height, gap, er, copper):
     """Write the KiCad rules file (.kicad_dru) for a board."""
     s = load_settings()
-    tpl = _template(interface or s["interface"])
+    templates = [_template(n) for n in dict.fromkeys(interfaces or [s["interface"]])]
     er = _er(er)
     layer = layer or s.get("layer")
     height = s.get("height") if height is None else height
@@ -196,31 +205,44 @@ def rules(board, interface, match, output, force, layer, height, gap, er, copper
     if (layer is None) != (height is None):
         raise click.UsageError("--layer and --height go together. Run  hsrules setup  to save them.")
     stackup = Stackup(_structure(layer), height, copper, gap) if layer else None
-    if stackup and gap is None and any(r.kind == "impedance" and r.mode == "differential" for r in tpl.rules):
+    if stackup and gap is None and any(r.kind == "impedance" and r.mode == "differential"
+                                       for t in templates for r in t.rules):
         raise click.UsageError("--gap is required: this interface has a differential impedance rule")
     model = load_board(board)
-    pairs = find_pairs(tpl, model.nets.values(), match)
-    if not pairs:
-        names = sorted(n for n in model.nets.values() if n)
+    found = []
+    for tpl in templates:
+        pairs = find_pairs(tpl, model.nets.values(), match)
+        if pairs:
+            found.append((tpl, pairs))
+        elif len(templates) > 1:
+            console.print(f"[warn]No {tpl.interface} pairs found on this board.[/]")
+    if not found:
+        raise _no_pairs(model, ", ".join(t.interface for t in templates), match)
+    every = [p.positive for _, pairs in found for p in pairs]
+    twice = sorted({n for n in every if every.count(n) > 1})
+    if twice:
         raise click.ClickException(
-            f"No net pairs matching '{tpl.interface}' and pattern '{match}'. "
-            f"Nets on the board: {', '.join(names[:12]) or '(none)'}")
+            f"{', '.join(twice)} matched more than one interface, so the rules would clash. Change --match.")
     out = Path(output) if output else Path(board).with_suffix(".kicad_dru")
     if out.exists() and not force:
         raise click.ClickException(f"{out} already exists. Use --force to overwrite it, or -o to write elsewhere.")
     try:
-        text = build_dru(tpl, pairs, er, stackup)
+        texts = [build_dru(tpl, pairs, er, stackup) for tpl, pairs in found]
     except ImpedanceError as e:
         raise click.ClickException(str(e))
+    # one file holds every interface, with a single version line at the top
+    text = texts[0] + "".join(t.removeprefix("(version 1)\n") for t in texts[1:])
     out.write_text(text, encoding="utf-8", newline="\n")
-    table("Pairs found", ["positive", "negative"], [[escape(p.positive), escape(p.negative)] for p in pairs])
+    table("Pairs found", ["positive", "negative", "interface"],
+          [[escape(p.positive), escape(p.negative), t.interface] for t, pairs in found for p in pairs])
     console.print(f"[ok]Wrote[/] {escape(str(out))}")
     hint(f"Assumed er {er:g} = {delay_ps_per_mm(er):.3f} ps/mm (turns ps limits into mm).")
     if stackup is None:
         console.print("[warn]No stack-up known, so no trace width rules were written.[/] Run  hsrules setup  to add them.")
-    unverified = sum(1 for r in tpl.rules if not r.verified)
+    all_rules = [r for t, _ in found for r in t.rules]
+    unverified = sum(not r.verified for r in all_rules)
     if unverified:
-        console.print(f"[warn]{unverified} of {len(tpl.rules)} rules are not verified against a primary source.[/]")
+        console.print(f"[warn]{unverified} of {len(all_rules)} rules are not verified against a primary source.[/]")
     hint("Next: hsrules check BOARD")
 
 
@@ -249,9 +271,10 @@ def lengths(board):
 def check(board, interface, match, er, ground, as_json, report):
     """Check a routed board. Exit code 1 if any rule fails."""
     tpl = _template(interface or load_settings()["interface"])
-    findings, skipped = check_board(tpl, load_board(board), _er(er), match, ground)
+    model = load_board(board)
+    findings, skipped = check_board(tpl, model, _er(er), match, ground)
     if not findings:
-        raise click.ClickException(f"No net pairs matching '{tpl.interface}' and pattern '{match}'.")
+        raise _no_pairs(model, tpl.interface, match)
     failed = [f for f in findings if not f.ok]
     if as_json:
         click.echo(json.dumps({"ok": not failed, "findings": [asdict(f) for f in findings],
@@ -291,7 +314,7 @@ def _publish(name, tpl, findings, skipped, report, quiet):
         for line in github_errors(findings):
             click.echo(line)
 
-            
+
 @main.command()
 @click.argument("board", type=click.Path(exists=True, dir_okay=False))
 def drc(board):

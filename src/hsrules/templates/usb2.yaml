@@ -33,6 +33,7 @@ sources:
 pairs:
   - id: data
     description: D+ and D- data pair
+    names: ["*d+", "*d_p", "*_dp", "*usb_p", "*usb+"]
     suffixes:
       - ["_P", "_N"]
       - ["_DP", "_DM"]

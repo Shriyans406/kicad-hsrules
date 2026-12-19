@@ -36,6 +36,8 @@ def find_pairs(template: Template, net_names, match: str = "*") -> list[PairNets
     found: list[PairNets] = []
     seen: set[tuple[str, str]] = set()
     for pair in template.pairs:
+        # your own --match wins; without one, the template says which net names belong to it
+        patterns = [match] if match != "*" or not pair.names else pair.names
         for pos_suffix, neg_suffix in pair.suffixes:
             for name in sorted(names):
                 if not name.endswith(pos_suffix):
@@ -43,7 +45,7 @@ def find_pairs(template: Template, net_names, match: str = "*") -> list[PairNets
                 partner = name[: -len(pos_suffix)] + neg_suffix
                 if partner not in names or (name, partner) in seen:
                     continue
-                if not fnmatch.fnmatchcase(name.lower(), match.lower()):
+                if not any(fnmatch.fnmatchcase(name.lower(), x.lower()) for x in patterns):
                     continue
                 seen.add((name, partner))
                 found.append(PairNets(pair.id, name, partner))
