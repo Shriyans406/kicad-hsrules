@@ -1,0 +1,86 @@
+schema_version: 1
+interface: usb3
+title: USB 3.0 SuperSpeed
+
+# Numbers come from chip vendor application notes, not from the standard itself.
+sources:
+  ti_sllu149:
+    title: TI SLLU149E, TUSB73x0 Board Design and Layout Guidelines
+    url: https://ti.com/document-viewer/lit/html/SLLU149E/superspeed-differential-routing-sllu1498133
+    kind: secondary
+  ti_hd3ss2522:
+    title: TI HD3SS2522 data sheet, layout section
+    url: https://ti.com/document-viewer/HD3SS2522/datasheet/layout
+    kind: secondary
+  project_default:
+    title: hsrules project default, not taken from any external document
+    kind: secondary
+
+pairs:
+  - id: data
+    description: SuperSpeed transmit and receive pairs
+    names: ["*usb3*tx*", "*usb3*rx*", "*sstx*", "*ssrx*"]
+    suffixes:
+      - ["_P", "_N"]
+      - ["+", "-"]
+
+rules:
+  - id: diff_impedance
+    kind: impedance
+    mode: differential
+    applies_to: data
+    value: 90
+    unit: ohm
+    tolerance_percent: 15
+    sources: [ti_sllu149]
+    confidence: secondary
+    verified: false
+
+  - id: intra_pair_skew
+    kind: skew
+    applies_to: data
+    value: 0.127
+    unit: mm
+    sources: [ti_sllu149, ti_hd3ss2522]
+    confidence: secondary
+    verified: false
+    note: 5 mil.
+
+  - id: max_length
+    kind: length
+    applies_to: data
+    value: 203.2
+    unit: mm
+    sources: [ti_sllu149]
+    confidence: secondary
+    verified: false
+    note: 8 inches.
+
+  - id: via_count
+    kind: via_count
+    applies_to: data
+    value: 2
+    unit: count
+    sources: [project_default]
+    confidence: project_policy
+    verified: false
+    note: Sources only say to use as few as possible.
+
+  - id: reference_plane
+    kind: reference_plane
+    applies_to: data
+    value: true
+    unit: bool
+    sources: [ti_hd3ss2522]
+    confidence: secondary
+    verified: false
+
+  - id: return_via
+    kind: return_via
+    applies_to: data
+    value: 2
+    unit: mm
+    sources: [project_default]
+    confidence: project_policy
+    verified: false
+    note: Project default.

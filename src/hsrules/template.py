@@ -139,7 +139,7 @@ def load_template(path) -> Template:
         if not ok:
             problems.append(f"{label} ({p['id']}): suffixes must be a list of [positive, negative] text pairs")
             continue
-            names = p.get("names") or []
+        names = p.get("names") or []
         if not (isinstance(names, list) and all(isinstance(x, str) and x for x in names)):
             problems.append(f"{label} ({p['id']}): names must be a list of text patterns")
             continue
