@@ -1,0 +1,73 @@
+schema_version: 1
+interface: pcie
+title: PCI Express (Gen 3 and 4)
+
+# Numbers come from chip vendor application notes, not from the standard itself.
+sources:
+  ti_slaae45:
+    title: TI SLAAE45, high-speed layout guidelines (PCIe table and via advice)
+    url: https://ti.com/document-viewer/lit/html/SLAAE45/GUID-20D0DD8D-AB27-4081-983E-5BC21CAE3A14
+    kind: secondary
+  ti_snla426:
+    title: TI SNLA426, PCIe layout application note
+    url: https://ti.com/document-viewer/lit/html/SNLA426/GUID-1AE18886-EA7A-45F0-9BA7-15EAE462B587
+    kind: secondary
+
+pairs:
+  - id: data
+    description: Transmit and receive lanes (not the reference clock)
+    names: ["*pci*tx*", "*pci*rx*"]
+    suffixes:
+      - ["_P", "_N"]
+      - ["+", "-"]
+
+rules:
+  - id: diff_impedance
+    kind: impedance
+    mode: differential
+    applies_to: data
+    value: 85
+    unit: ohm
+    tolerance_percent: 5
+    sources: [ti_slaae45]
+    confidence: secondary
+    verified: false
+
+  - id: intra_pair_skew
+    kind: skew
+    applies_to: data
+    value: 0.127
+    unit: mm
+    sources: [ti_slaae45, ti_snla426]
+    confidence: secondary
+    verified: false
+    note: 5 mil.
+
+  - id: via_count
+    kind: via_count
+    applies_to: data
+    value: 2
+    unit: count
+    sources: [ti_slaae45]
+    confidence: secondary
+    verified: false
+    note: Advised for traces over 5 Gbps.
+
+  - id: reference_plane
+    kind: reference_plane
+    applies_to: data
+    value: true
+    unit: bool
+    sources: [ti_snla426]
+    confidence: secondary
+    verified: false
+
+  - id: return_via
+    kind: return_via
+    applies_to: data
+    value: 1.27
+    unit: mm
+    sources: [ti_snla426]
+    confidence: secondary
+    verified: false
+    note: Stitching via within 50 mil of each signal via.

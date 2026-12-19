@@ -1,0 +1,82 @@
+schema_version: 1
+interface: ethernet
+title: Gigabit Ethernet (1000BASE-T, PHY to connector)
+
+# Numbers come from chip vendor application notes, not from the standard itself.
+sources:
+  ti_snla387:
+    title: TI SNLA387, Ethernet PHY PCB Design Layout Checklist
+    url: https://ti.com/lit/pdf/snla387
+    kind: secondary
+  project_default:
+    title: hsrules project default, not taken from any external document
+    kind: secondary
+
+pairs:
+  - id: data
+    description: MDI data pairs
+    names: ["*eth*", "*trd[0-9]*", "*mdi*"]
+    suffixes:
+      - ["_P", "_N"]
+      - ["+", "-"]
+
+rules:
+  - id: diff_impedance
+    kind: impedance
+    mode: differential
+    applies_to: data
+    value: 100
+    unit: ohm
+    tolerance_percent: 10
+    sources: [ti_snla387]
+    confidence: secondary
+    verified: false
+
+  - id: intra_pair_skew
+    kind: skew
+    applies_to: data
+    value: 0.508
+    unit: mm
+    sources: [ti_snla387]
+    confidence: secondary
+    verified: false
+    note: 20 mil. 10/100 Mb allows 50 mil.
+
+  - id: max_length
+    kind: length
+    applies_to: data
+    value: 50.8
+    unit: mm
+    sources: [ti_snla387]
+    confidence: secondary
+    verified: false
+    note: 2 inches from PHY to connector.
+
+  - id: via_count
+    kind: via_count
+    applies_to: data
+    value: 2
+    unit: count
+    sources: [project_default]
+    confidence: project_policy
+    verified: false
+    note: Project default.
+
+  - id: reference_plane
+    kind: reference_plane
+    applies_to: data
+    value: true
+    unit: bool
+    sources: [ti_snla387]
+    confidence: secondary
+    verified: false
+
+  - id: return_via
+    kind: return_via
+    applies_to: data
+    value: 2
+    unit: mm
+    sources: [project_default]
+    confidence: project_policy
+    verified: false
+    note: Project default.
