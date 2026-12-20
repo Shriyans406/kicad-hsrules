@@ -8,6 +8,7 @@ import click
 from rich.markup import escape
 
 from .check import check_board
+from .survey import find_boards, find_signals, layer_info
 from .generate import Stackup, build_dru, delay_ps_per_mm, find_pairs
 from .kicad import find_kicad_cli, run_drc
 from .impedance import ImpedanceError, impedance, width_for_impedance
@@ -76,7 +77,8 @@ def main(ctx):
     """hsrules: KiCad high-speed rule generator and board checker.
 
     \b
-    Start here:  hsrules setup                 tell it about your board once
+    Start here:  hsrules scan                  see what is on your board
+                 hsrules setup                 tell it about your board once
                  hsrules rules BOARD           write the KiCad rules file
                  hsrules check BOARD           check the routed board
     Or just run  hsrules  for a guided menu.
@@ -184,6 +186,49 @@ def ohms(trace_width, single, layer, height, gap, er, copper):
     console.print(f"[ok]{z:.1f} ohm[/] at {trace_width:g} mm "
                   f"({'one trace' if single else 'a pair'}, {layer} layer)")
     hint("Approximate (closed-form formulas). Confirm with your board house's calculator.")
+
+
+def _tracks(signal):
+    if signal.routed == len(signal.pairs):
+        return "[ok]yes[/]"
+    return f"[warn]{signal.routed} of {len(signal.pairs)}[/]" if signal.routed else "[warn]not yet[/]"
+
+
+def _show_scan(path):
+    hint(f"Reading {escape(path.name)} ...")
+    try:
+        model = load_board(path)
+    except ValueError as e:
+        raise click.ClickException(f"{path}: {e}")
+    signals = find_signals(model)
+    console.print(f"[title]{escape(path.name)}[/]: {len(model.copper)} copper layers")
+    if not signals:
+        console.print("[warn]No fast signals recognised.[/] They are found by net name, "
+                      "for example USB_D_P and USB_D_N.")
+        return
+    table("Fast signals found", ["interface", "what it is", "pairs", "tracks"],
+          [[s.interface, s.title, len(s.pairs), _tracks(s)] for s in signals])
+    used = {layer for s in signals for layer in s.layers}
+    infos = [layer_info(model, layer) for layer in model.copper if layer in used or not used]
+    if infos and all(infos):
+        table("Layers for those signals" if used else "Your copper layers",
+              ["layer", "kind", "height mm", "er"],
+              [[i.layer, i.structure, f"{i.height:g}", f"{i.er:g}"] for i in infos])
+    else:
+        hint("This board file does not give all the layer heights, so you will be asked for them.")
+    if any(s.interface == "ddr3" for s in signals):
+        hint("The ddr3 limits are for DDR3. For DDR4 or other memory, use your chip maker's numbers.")
+
+
+@main.command()
+@click.argument("board", required=False, type=click.Path(exists=True, dir_okay=False))
+def scan(board):
+    """See what is on a board: fast signals, tracks and layer heights."""
+    boards = [Path(board)] if board else find_boards()
+    if not boards:
+        raise click.ClickException("No .kicad_pcb file here. Go to your project folder, or run  hsrules scan PATH")
+    for path in boards:
+        _show_scan(path)
 
 
 @main.command()

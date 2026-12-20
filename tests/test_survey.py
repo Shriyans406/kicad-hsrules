@@ -1,7 +1,14 @@
-import pytest
+import shutil
+from pathlib import Path
 
+import pytest
+from click.testing import CliRunner
+
+from hsrules.cli import main
 from hsrules.model import BoardModel, Segment
 from hsrules.survey import find_boards, find_signals, layer_info
+
+BOARD = Path(__file__).parent / "boards" / "usb_skewed" / "usb_skewed.kicad_pcb"
 
 
 def four_layers():
@@ -51,3 +58,20 @@ def test_boards_are_found_here_or_one_folder_down(tmp_path):
     assert [p.name for p in find_boards(tmp_path)] == ["a.kicad_pcb"]
     (tmp_path / "top.kicad_pcb").write_text("")
     assert [p.name for p in find_boards(tmp_path)] == ["top.kicad_pcb"]
+
+
+def test_scan_reports_signals_on_the_board_in_this_folder(tmp_path, monkeypatch):
+    shutil.copy(BOARD, tmp_path / "my.kicad_pcb")
+    monkeypatch.chdir(tmp_path)
+    r = CliRunner().invoke(main, ["scan"])
+    assert r.exit_code == 0, r.output
+    assert "usb2" in r.output and "yes" in r.output and "layer heights" in r.output
+
+
+def test_scan_explains_an_empty_folder_and_a_broken_file(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    r = CliRunner().invoke(main, ["scan"])
+    assert r.exit_code != 0 and "No .kicad_pcb" in r.output
+    (tmp_path / "bad.kicad_pcb").write_text("(kicad_pcb (net 0", encoding="utf-8")
+    r = CliRunner().invoke(main, ["scan"])
+    assert r.exit_code != 0 and "not a complete" in r.output
