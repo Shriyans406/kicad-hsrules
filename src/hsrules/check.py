@@ -46,16 +46,38 @@ def check_board(template: Template, model: BoardModel, er: float = 4.3, match: s
         p, n = lengths.get(pair.positive, none), lengths.get(pair.negative, none)
         name = f"{pair.positive} / {pair.negative}"
         nets = {numbers[pair.positive], numbers[pair.negative]}
+        lane_nets = nets | {numbers[x] for x in pair.data}
         for rule in template.rules:
             if rule.applies_to != pair.pair_id:
                 continue
             where = ""
+            label = name
+            if pair.data and rule.kind in ("reference_plane", "lane_skew", "lane_vias"):
+                label = f"byte lane {pair.lane}: {pair.positive}"
             if rule.kind == "reference_plane" and filled:
-                gaps = find_gaps(model, nets, planes)
+                gaps = find_gaps(model, lane_nets, planes)
                 actual, limit, what, unit = 0.0, MIN_GAP, "longest gap", "mm"
                 if gaps:
                     actual, x, y, layer = max(gaps)
                     where = f"at x {x:.1f}, y {y:.1f} on {layer}"
+            
+            elif rule.kind == "lane_skew" and pair.data:
+                strobe = (p.total + n.total) / 2
+                off = {x: abs(lengths.get(x, none).total - strobe) for x in pair.data}
+                worst = max(off, key=off.get)
+                actual, limit, unit = off[worst], rule.value, "mm"
+                what = f"worst of {len(pair.data)} data nets is off from DQS by"
+                where = f"({worst})"
+            elif rule.kind == "lane_vias" and pair.data:
+                every = (pair.positive, pair.negative, *pair.data)
+                counts = [lengths.get(x, none).vias for x in every]
+                # the source wants every net of a lane to have the same number of vias, and not too many
+                actual, limit, unit = sum(c != max(counts) for c in counts), 0, ""
+                what = f"nets with fewer vias than the others (most: {max(counts)}):"
+                if max(counts) > rule.value:
+                    actual, what = max(counts), "vias per net"
+                    limit = int(rule.value)
+
             elif rule.kind == "return_via" and (filled or ground_vias):
                 bad = far_from_ground(model, nets, ground_vias, rule.value)
                 actual, limit, what, unit = len(bad), 0, f"vias lacking a ground via within {rule.value:g} mm:", ""
@@ -71,5 +93,5 @@ def check_board(template: Template, model: BoardModel, er: float = 4.3, match: s
                 skipped.add(rule.id)
                 continue
             ok = actual < limit if rule.kind == "reference_plane" else actual <= limit
-            findings.append(Finding(rule.id, name, ok, what, actual, limit, unit, where))
+            findings.append(Finding(rule.id, label, ok, what, actual, limit, unit, where))
     return findings, sorted(skipped)

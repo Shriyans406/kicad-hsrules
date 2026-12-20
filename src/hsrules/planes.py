@@ -3,7 +3,7 @@ import math
 from collections import Counter
 from fnmatch import fnmatchcase
 
-from shapely import make_valid
+from shapely import make_valid, prepare
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import linemerge, unary_union
 
@@ -51,14 +51,22 @@ def find_gaps(model: BoardModel, nets: set[int], planes: dict) -> list[tuple[flo
     """Stretches of these nets with no ground next to them, as (length mm, x, y, layer)."""
     exempt = _exempt_areas(model, nets)
     bare: dict[tuple[int, str], list] = {}
+    unders = {}  # layer -> ground next to it; merging planes is slow, so do it once per layer
     tracks = [(t, [t.start, t.end]) for t in model.segments]
     # shortcut: an arc is checked as two straight lines, sample it properly if large arcs misreport
     tracks += [(t, [t.start, t.mid, t.end]) for t in model.arcs]
     for track, points in tracks:
         if track.net not in nets or math.dist(points[0], points[1]) == 0:
             continue
-        under = unary_union([planes[x] for x in _reference_layers(model.copper, track.layer)])
-        left = LineString(points).difference(under).difference(exempt)
+        under = unders.get(track.layer)
+        if under is None:
+            under = unders[track.layer] = unary_union(
+                [planes[x] for x in _reference_layers(model.copper, track.layer)])
+            prepare(under)
+        line = LineString(points)
+        if under.covers(line):  # the usual case, and much cheaper than cutting the line up
+            continue
+        left = line.difference(under).difference(exempt)
         if not left.is_empty:
             bare.setdefault((track.net, track.layer), []).append(left)
     found = []

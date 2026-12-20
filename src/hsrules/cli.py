@@ -144,7 +144,9 @@ def interfaces(name):
         status = "[ok]verified[/]" if r.verified else "[warn]UNVERIFIED[/]"
         rows.append([r.id, limit, r.confidence, status, ", ".join(r.sources)])
     table(f"{t.interface}: {t.title}", ["rule", "limit", "confidence", "status", "sources"], rows)
-    hint("Nets it looks for: " + escape(", ".join(x for p in t.pairs for x in p.names) or "any pair"))
+    looks_for = ["DQS pairs, each with its DQ and DM nets"] if any(p.byte_lanes for p in t.pairs) else []
+    looks_for += [x for p in t.pairs for x in p.names]
+    hint("Nets it looks for: " + escape(", ".join(looks_for) or "any pair"))
     hint("UNVERIFIED means the number comes from secondary sources. Check it against the official document.")
 
 
@@ -235,6 +237,12 @@ def rules(board, interfaces, match, output, force, layer, height, gap, er, coppe
     out.write_text(text, encoding="utf-8", newline="\n")
     table("Pairs found", ["positive", "negative", "interface"],
           [[escape(p.positive), escape(p.negative), t.interface] for t, pairs in found for p in pairs])
+    
+    for t, pairs in found:
+        for p in pairs:
+            if p.lane is not None:
+                hint(f"Byte lane {p.lane}: {len(p.data)} DQ/DM nets go with {escape(p.positive)}")
+
     console.print(f"[ok]Wrote[/] {escape(str(out))}")
     hint(f"Assumed er {er:g} = {delay_ps_per_mm(er):.3f} ps/mm (turns ps limits into mm).")
     if stackup is None:

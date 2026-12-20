@@ -12,6 +12,8 @@ KIND_UNITS = {
     "length": {"mm"},
     "reference_plane": {"bool"},
     "return_via": {"mm"},
+    "lane_skew": {"mm"},
+    "lane_vias": {"count"},
 }
 MODES = {"single_ended", "differential"}
 CONFIDENCE = {"primary", "secondary", "project_policy"}
@@ -40,6 +42,7 @@ class Pair:
     description: str
     suffixes: list[tuple[str, str]]
     names: list[str] = field(default_factory=list)  # which nets are this interface, e.g. "*eth*"
+    byte_lanes: bool = False  # the pair is a DQS strobe that has its own DQ and DM nets
 
 
 @dataclass
@@ -133,6 +136,9 @@ def load_template(path) -> Template:
             problems.append(f"{label}: duplicate pair id {p['id']}")
         pair_ids.add(p["id"])
         suffixes = p.get("suffixes")
+        if p.get("byte_lanes") is True:  # found by the DQS/DQ/DM net names, so no suffixes
+            pairs.append(Pair(p["id"], str(p.get("description", "")), [], byte_lanes=True))
+            continue
         ok = isinstance(suffixes, list) and suffixes and all(
             isinstance(x, list) and len(x) == 2 and all(isinstance(y, str) and y for y in x)
             for x in suffixes)
