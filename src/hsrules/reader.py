@@ -57,6 +57,27 @@ def _copper_order(name: str) -> int:
     return int(name[2:-3])  # In1.Cu, In2.Cu, ...
 
 
+def _stackup(root: list) -> list[tuple[str, float | None, float | None]]:
+    """The layer heights from Board Setup, if the file has them."""
+    found = []
+    for setup in _all(root, "setup"):
+        for stack in _all(setup, "stackup"):
+            for layer in _all(stack, "layer"):
+                name = layer[1]
+                if not (name.endswith(".Cu") or name.startswith("dielectric")):
+                    continue
+                # one insulating layer can be several sheets, each with its own thickness and er
+                sheets = [float(x[1]) for x in _all(layer, "thickness")]
+                ers = [float(x[1]) for x in _all(layer, "epsilon_r")]
+                thickness = sum(sheets) if sheets else None
+                er = None
+                if ers:
+                    weights = sheets if len(sheets) == len(ers) else [1.0] * len(ers)
+                    er = sum(w * e for w, e in zip(weights, ers)) / sum(weights)
+                found.append((name, thickness, er))
+    return found
+
+
 def load_board(path: str) -> BoardModel:
     root = _parse(Path(path).read_text(encoding="utf-8"))
     model = BoardModel()
@@ -96,6 +117,12 @@ def load_board(path: str) -> BoardModel:
         if not fills:
             layers = _values(zone, "layers") or _values(zone, "layer")
             model.zones.extend(Zone(name, layer, []) for layer in layers)
+    for footprint in _all(root, "footprint"):
+        for pad in _all(footprint, "pad"):
+            net = _values(pad, "net")
+            if net:  # (net "name"), or (net 5 "name") in older files
+                model.pad_nets.add(net[-1])
+    model.stackup = _stackup(root)
     layer_table = _all(root, "layers")
     names = [x[1] for x in layer_table[0][1:]] if layer_table else []
     model.copper = sorted((n for n in names if n.endswith(".Cu")), key=_copper_order)

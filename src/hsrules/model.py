@@ -75,3 +75,6 @@ class BoardModel:
     vias: list[Via] = field(default_factory=list)
     zones: list[Zone] = field(default_factory=list)
     copper: list[str] = field(default_factory=list)  # copper layers, top to bottom
+    pad_nets: set[str] = field(default_factory=set)  # names on footprint pads, routed or not
+    # copper and insulation from top to bottom as (name, thickness mm, er); None where the file is silent
+    stackup: list[tuple[str, float | None, float | None]] = field(default_factory=list)
