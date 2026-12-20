@@ -4,10 +4,12 @@ from pathlib import Path
 from rich.prompt import Prompt
 
 from . import __version__
+from .survey import find_boards
 from .ui import console, hint
 
 # (key, label, command words, needs a board file)
 CHOICES = [
+    ("s", "See what is on my board (scan)", ["scan"], True),
     ("1", "Tell hsrules about my board (setup)", ["setup"], False),
     ("2", "Write the KiCad rules file for a board", ["rules"], True),
     ("3", "Check a routed board", ["check"], True),
@@ -23,12 +25,12 @@ CHOICES = [
 
 
 def pick_board() -> str:
-    boards = sorted(Path.cwd().glob("*.kicad_pcb"))
+    boards = find_boards()
     if len(boards) == 1:
         hint(f"Using {boards[0].name}")
         return str(boards[0])
     if boards:
-        hint("Boards here: " + ", ".join(b.name for b in boards))
+        hint("Boards here: " + ", ".join(str(b.relative_to(Path.cwd())) for b in boards))
     return Prompt.ask("[title]Board file (.kicad_pcb)[/]", console=console)
 
 

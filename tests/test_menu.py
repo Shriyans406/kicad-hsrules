@@ -26,3 +26,11 @@ def test_menu_adds_the_only_board_in_the_folder(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(menu.Prompt, "ask", lambda *a, **k: "3")
     assert menu.choose() == ["check", str(tmp_path / "x.kicad_pcb")]
+
+
+def test_menu_offers_a_scan(tmp_path, monkeypatch):
+    (tmp_path / "hw").mkdir()
+    (tmp_path / "hw" / "x.kicad_pcb").write_text("")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(menu.Prompt, "ask", lambda *a, **k: "s")
+    assert menu.choose() == ["scan", str(tmp_path / "hw" / "x.kicad_pcb")]
