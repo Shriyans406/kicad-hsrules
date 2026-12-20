@@ -1,0 +1,82 @@
+schema_version: 1
+interface: ddr3
+title: DDR3 data byte lanes
+
+# Data lanes only. Address, command, control and clock use fly-by routing and are not checked.
+# Numbers are TI's for KeyStone processors. Your chip's own layout guide wins: copy this file,
+# change the values and pass it with  --for my_ddr3.yaml
+sources:
+  ti_sprabi1d:
+    title: TI SPRABI1D, DDR3 Design Requirements for KeyStone Devices, section 6.3.1.6
+    url: https://www.ti.com/lit/pdf/sprabi1
+    kind: secondary
+
+pairs:
+  - id: strobe
+    description: DQS pair of a byte lane, with its DQ and DM nets
+    byte_lanes: true
+
+rules:
+  - id: strobe_impedance
+    kind: impedance
+    mode: differential
+    applies_to: strobe
+    value: 100
+    unit: ohm
+    tolerance_percent: 5
+    sources: [ti_sprabi1d]
+    confidence: secondary
+    verified: false
+    note: DQS pairs.
+
+  - id: data_impedance
+    kind: impedance
+    mode: single_ended
+    applies_to: strobe
+    value: 50
+    unit: ohm
+    tolerance_percent: 5
+    sources: [ti_sprabi1d]
+    confidence: secondary
+    verified: false
+    note: DQ and DM.
+
+  - id: strobe_skew
+    kind: skew
+    applies_to: strobe
+    value: 0.0254
+    unit: mm
+    sources: [ti_sprabi1d]
+    confidence: secondary
+    verified: false
+    note: 1 mil between DQS_P and DQS_N.
+
+  - id: lane_skew
+    kind: lane_skew
+    applies_to: strobe
+    value: 0.254
+    unit: mm
+    sources: [ti_sprabi1d]
+    confidence: secondary
+    verified: false
+    note: 10 mil, every DQ and DM net against DQS.
+
+  - id: lane_vias
+    kind: lane_vias
+    applies_to: strobe
+    value: 2
+    unit: count
+    sources: [ti_sprabi1d]
+    confidence: secondary
+    verified: false
+    note: At most 2, and the same on every net of the lane.
+
+  - id: reference_plane
+    kind: reference_plane
+    applies_to: strobe
+    value: true
+    unit: bool
+    sources: [ti_sprabi1d]
+    confidence: secondary
+    verified: false
+    note: Solid ground next to the data nets.
