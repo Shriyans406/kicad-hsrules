@@ -3,6 +3,7 @@
 A board file is nested lists in brackets, like (segment (start 1 2) (end 3 4) ...).
 We read only what we need: nets, tracks, vias, zones and copper layers.
 """
+import gc
 import re
 from pathlib import Path
 
@@ -14,8 +15,7 @@ _TOKEN = re.compile(r'"(?:\\.|[^"\\])*"|[()]|[^\s()"]+')
 def _parse(text: str) -> list:
     """Turn the bracket text into nested Python lists."""
     stack: list[list] = [[]]
-    for match in _TOKEN.finditer(text):
-        token = match.group()
+    for token in _TOKEN.findall(text):
         if token == "(":
             stack.append([])
         elif token == ")":
@@ -24,7 +24,8 @@ def _parse(text: str) -> list:
             done = stack.pop()
             stack[-1].append(done)
         elif token[0] == '"':
-            stack[-1].append(re.sub(r"\\(.)", r"\1", token[1:-1]))
+            text_inside = token[1:-1]
+            stack[-1].append(re.sub(r"\\(.)", r"\1", text_inside) if "\\" in text_inside else text_inside)
         else:
             stack[-1].append(token)
     root = stack[0][0] if len(stack) == 1 and stack[0] else None
@@ -79,7 +80,15 @@ def _stackup(root: list) -> list[tuple[str, float | None, float | None]]:
 
 
 def load_board(path: str) -> BoardModel:
-    root = _parse(Path(path).read_text(encoding="utf-8"))
+    text = Path(path).read_text(encoding="utf-8")
+    # a big board makes millions of small lists, and Python's cleaner keeps rescanning them for nothing
+    was_on = gc.isenabled()
+    gc.disable()
+    try:
+        root = _parse(text)
+    finally:
+        if was_on:
+            gc.enable()
     model = BoardModel()
     # Older files have a net table and refer to nets by number. KiCad 10 writes the name everywhere.
     for entry in _all(root, "net"):
