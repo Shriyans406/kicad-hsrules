@@ -1,7 +1,7 @@
 import pytest
 
-from hsrules.model import BoardModel
-from hsrules.survey import layer_info
+from hsrules.model import BoardModel, Segment
+from hsrules.survey import find_boards, find_signals, layer_info
 
 
 def four_layers():
@@ -27,3 +27,27 @@ def test_no_guessing_when_the_file_is_silent():
     m = four_layers()
     m.stackup[1] = ("dielectric 1", 0.1, None)
     assert layer_info(m, "F.Cu") is None
+
+
+def test_signals_are_found_from_pads_before_routing():
+    m = BoardModel(copper=["F.Cu", "B.Cu"])
+    m.pad_nets = {"/USB_P", "/USB_N", "/LED", "unconnected-(J1-D+)", "unconnected-(J1-D-)"}
+    [usb] = find_signals(m)
+    assert (usb.interface, len(usb.pairs), usb.routed, usb.layers) == ("usb2", 1, 0, [])
+
+
+def test_a_pair_is_routed_only_when_both_wires_have_track():
+    m = BoardModel(copper=["F.Cu", "B.Cu"], nets={1: "/USB_P", 2: "/USB_N"})
+    m.segments = [Segment(1, "B.Cu", 0.2, (0, 0), (5, 0))]
+    assert find_signals(m)[0].routed == 0
+    m.segments.append(Segment(2, "F.Cu", 0.2, (0, 1), (5, 1)))
+    [usb] = find_signals(m)
+    assert usb.routed == 1 and usb.layers == ["F.Cu", "B.Cu"]
+
+
+def test_boards_are_found_here_or_one_folder_down(tmp_path):
+    (tmp_path / "hw").mkdir()
+    (tmp_path / "hw" / "a.kicad_pcb").write_text("")
+    assert [p.name for p in find_boards(tmp_path)] == ["a.kicad_pcb"]
+    (tmp_path / "top.kicad_pcb").write_text("")
+    assert [p.name for p in find_boards(tmp_path)] == ["top.kicad_pcb"]
