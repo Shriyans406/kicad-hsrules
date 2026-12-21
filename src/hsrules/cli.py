@@ -7,6 +7,7 @@ from pathlib import Path
 import click
 from rich.markup import escape
 
+from . import __version__
 from .check import check_board
 from .survey import find_boards, find_signals, layer_info
 from .generate import Stackup, build_dru, delay_ps_per_mm, find_pairs
@@ -18,7 +19,7 @@ from .reader import load_board
 from .report import github_errors, to_html, to_markdown
 from .settings import load_settings, save_settings
 from .template import TemplateError, builtin_names, find_template, load_template
-from .ui import ask, console, hint, interactive, table
+from .ui import ask, banner, console, hint, interactive, table
 
 
 def _template(spec):
@@ -87,6 +88,7 @@ def main(ctx):
         if not interactive():
             click.echo(ctx.get_help())
             return
+        banner(__version__)
         while (words := choose()) is not None:
             try:
                 main.main(words, standalone_mode=False)
