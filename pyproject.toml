@@ -7,7 +7,7 @@ name = "hsrules"
 dynamic = ["version"]
 description = "KiCad high-speed rule generator and board checker"
 requires-python = ">=3.11"
-dependencies = ["shapely==2.2.0", "PyYAML==6.0.4", "click==8.5.1", "rich>=13"]
+dependencies = ["shapely==2.2.0", "PyYAML==6.0.4", "click==8.5.1", "rich>=13", "questionary>=2.0"]
 [project.optional-dependencies]
 dev = ["pytest"]
 

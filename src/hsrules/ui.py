@@ -2,6 +2,7 @@
 import sys
 
 import click
+import questionary
 from rich.console import Console
 from rich.prompt import FloatPrompt, Prompt
 from rich.table import Table
@@ -9,6 +10,34 @@ from rich.theme import Theme
 
 console = Console(theme=Theme({"ok": "bold green", "bad": "bold red", "warn": "yellow", "hint": "dim", "title": "bold cyan"}),
                   highlight=False)
+
+
+STYLE = questionary.Style([
+    ("qmark", "fg:cyan bold"), ("question", "bold"), ("pointer", "fg:cyan bold"),
+    ("highlighted", "fg:cyan bold"), ("selected", "fg:green"), ("answer", "fg:cyan bold"),
+    ("instruction", "fg:ansibrightblack")])
+
+
+def pick(message, choices, **kw):
+    """A menu. Move with the arrow keys, or type a word to narrow the list. choices: [(label, value)].
+    Returns the value, or None if the person pressed Ctrl-C."""
+    return questionary.select(
+        message, [questionary.Choice(label, value) for label, value in choices], style=STYLE,
+        use_arrow_keys=True, use_jk_keys=False, use_search_filter=True,
+        instruction="(arrow keys, or type a word)", **kw).ask()
+
+
+def pick_many(message, choices, **kw):
+    """Like pick, but several can be ticked with the space bar. Returns a list, or None on Ctrl-C."""
+    return questionary.checkbox(
+        message, [questionary.Choice(label, value) for label, value in choices], style=STYLE,
+        instruction="(space ticks, enter confirms)", **kw).ask()
+
+
+def ask_line(message, valid=None, default="", **kw):
+    """Ask for a line of text. valid(text) returns True, or a message that is shown while the person retypes."""
+    return questionary.text(message, default=default, style=STYLE,
+                            validate=(lambda t: valid(t)) if valid else None, **kw).ask()
 
 
 def interactive() -> bool:
