@@ -35,7 +35,7 @@ def answers(monkeypatch, *given):
 
 def test_no_command_outside_a_terminal_shows_help():
     r = CliRunner().invoke(main, [])
-    assert r.exit_code == 0 and "Commands:" in r.output and "guided menu" in r.output
+    assert r.exit_code == 0 and "Commands:" in r.output and "arrow keys" in r.output
 
 
 def test_doctor_lists_the_checks():
@@ -147,3 +147,11 @@ def test_real_arrow_keys_and_typed_words_drive_the_whole_flow(folder, monkeypatc
         words = menu.choose()
     assert not left
     assert words[:2] == ["check", str(folder / "x.kicad_pcb")] and words[2] == "--for" and words[3] != "usb2"
+
+
+def test_an_unreadable_board_is_explained_and_the_menu_stays_open(folder, monkeypatch, capsys):
+    broken = folder / "bad.kicad_pcb"
+    broken.write_text("(kicad_pcb (net 0", encoding="utf-8")
+    answers(monkeypatch, "check", str(broken), "quit")
+    assert menu.choose() is None
+    assert "Cannot read bad.kicad_pcb" in capsys.readouterr().out

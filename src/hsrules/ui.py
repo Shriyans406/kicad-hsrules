@@ -19,28 +19,36 @@ STYLE = questionary.Style([
     ("instruction", "fg:ansibrightblack")])
 
 
+def _answer(question):
+    """The answer, or None when the person pressed Ctrl-C (quietly, without the library's own message)."""
+    try:
+        return question.unsafe_ask()
+    except KeyboardInterrupt:
+        return None
+
+
 def pick(message, choices, **kw):
     """A menu. Move with the arrow keys, or type a word to narrow the list. choices: [(label, value)].
     Returns the value, or None if the person pressed Ctrl-C."""
-    return questionary.select(
+    return _answer(questionary.select(
         message, [questionary.Choice(label, value) for label, value in choices], style=STYLE,
         use_arrow_keys=True, use_jk_keys=False, use_search_filter=True,
-        instruction="(arrow keys, or type a word)", **kw).ask()
+        instruction="(arrow keys, or type a word)", **kw))
 
 
 def pick_many(message, choices, **kw):
     """Like pick, but several can be ticked with the space bar. A choice may be (label, value, ticked).
     Returns a list, or None on Ctrl-C."""
-    return questionary.checkbox(
+    return _answer(questionary.checkbox(
         message, [questionary.Choice(label, value, checked=bool(rest and rest[0])) for label, value, *rest in choices],
         style=STYLE,
-        instruction="(space ticks, enter confirms)", **kw).ask()
+        instruction="(space ticks, enter confirms)", **kw))
 
 
 def ask_line(message, valid=None, default="", **kw):
     """Ask for a line of text. valid(text) returns True, or a message that is shown while the person retypes."""
-    return questionary.text(message, default=default, style=STYLE,
-                            validate=(lambda t: valid(t)) if valid else None, **kw).ask()
+    return _answer(questionary.text(message, default=default, style=STYLE,
+                                    validate=(lambda t: valid(t)) if valid else None, **kw))
 
 
 def banner(version):

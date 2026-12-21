@@ -1,6 +1,8 @@
 """The guided screen shown when hsrules is run with no command in a terminal."""
 from pathlib import Path
 
+from rich.markup import escape
+
 from .reader import load_board
 from .settings import load_settings
 from .survey import find_boards, find_signals, layer_info
@@ -138,8 +140,12 @@ def choose() -> list[str] | None:
         _session["board"] = board
         extra: list[str] = []
         if interfaces:
-            chosen = ask_interfaces(board, interfaces == "many")
-            stack = ask_stackup(board, chosen) if chosen and word == "rules" else []
+            try:
+                chosen = ask_interfaces(board, interfaces == "many")
+                stack = ask_stackup(board, chosen) if chosen and word == "rules" else []
+            except (ValueError, OSError) as e:  # a file that is not a whole KiCad board
+                console.print(f"[bad]Cannot read {escape(Path(board).name)}:[/] {escape(str(e))}")
+                continue
             if chosen is None or stack is None:
                 continue
             extra = [x for name in chosen for x in ("--for", name)] + stack
