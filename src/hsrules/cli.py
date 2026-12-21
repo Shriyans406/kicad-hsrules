@@ -35,7 +35,7 @@ def _er(value):
     return er
 
 def _no_pairs(model, interface, match):
-    names = sorted(n for n in model.nets.values() if n)
+    names = sorted(model.net_names())
     return click.ClickException(
         f"No net pairs matching '{interface}' and pattern '{match}'. If your nets are named differently, "
         f"pass --match, for example --match '*DATA*'. Nets on the board: {', '.join(names[:12]) or '(none)'}")
@@ -258,7 +258,7 @@ def rules(board, interfaces, match, output, force, layer, height, gap, er, coppe
     model = load_board(board)
     found = []
     for tpl in templates:
-        pairs = find_pairs(tpl, model.nets.values(), match)
+        pairs = find_pairs(tpl, model.net_names(), match)
         if pairs:
             found.append((tpl, pairs))
         elif len(templates) > 1:
@@ -327,6 +327,9 @@ def check(board, interface, match, er, ground, as_json, report):
     model = load_board(board)
     findings, skipped = check_board(tpl, model, _er(er), match, ground)
     if not findings:
+        if any("no tracks yet" in s for s in skipped):
+            raise click.ClickException(
+                f"Found {tpl.interface} pairs, but none has tracks yet. Route them in KiCad, then check again.")
         raise _no_pairs(model, tpl.interface, match)
     failed = [f for f in findings if not f.ok]
     if as_json:

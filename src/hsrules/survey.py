@@ -50,7 +50,7 @@ class Signal:
 
 def find_signals(model: BoardModel) -> list[Signal]:
     """The fast interfaces on a board, judged by the net names."""
-    names = {n for n in [*model.nets.values(), *model.pad_nets] if n and not n.startswith("unconnected-")}
+    names = model.net_names()
     lengths = net_lengths(model)
     found = []
     for name in builtin_names():

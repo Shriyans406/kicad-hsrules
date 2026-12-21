@@ -78,3 +78,7 @@ class BoardModel:
     pad_nets: set[str] = field(default_factory=set)  # names on footprint pads, routed or not
     # copper and insulation from top to bottom as (name, thickness mm, er); None where the file is silent
     stackup: list[tuple[str, float | None, float | None]] = field(default_factory=list)
+
+    def net_names(self) -> set[str]:
+        """Every real net name: tracked nets and pad nets, without KiCad's one-pad placeholders."""
+        return {n for n in [*self.nets.values(), *self.pad_nets] if n and not n.startswith("unconnected-")}

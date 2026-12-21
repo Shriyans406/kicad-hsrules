@@ -75,3 +75,28 @@ def test_drc_command_reports_kicad_violations(tmp_path):
     CliRunner().invoke(main, ["rules", str(board), "--layer", "outer", "--height", "0.2", "--gap", "0.2"])
     r = CliRunner().invoke(main, ["drc", str(board)])
     assert r.exit_code == 1 and "skew_out_of_range" in r.output and "too_many_vias" in r.output
+
+
+def test_a_pair_with_no_tracks_is_not_checked_not_passed():
+    from hsrules.model import BoardModel
+    m = BoardModel(pad_nets={"/USB_P", "/USB_N"})
+    findings, skipped = check_board(load_template(USB2), m)
+    assert findings == [] and skipped == ["/USB_P (no tracks yet)"]
+
+
+def test_check_says_so_when_nothing_is_routed_yet(tmp_path):
+    board = tmp_path / "b.kicad_pcb"
+    board.write_text('(kicad_pcb (layers (0 "F.Cu" signal))'
+                     '(footprint "x" (pad "1" smd rect (net "/USB_P")) (pad "2" smd rect (net "/USB_N"))))',
+                     encoding="utf-8")
+    r = CliRunner().invoke(main, ["check", str(board)])
+    assert r.exit_code != 0 and "none has tracks yet" in r.output
+
+
+def test_rules_work_before_any_routing(tmp_path):
+    board = tmp_path / "b.kicad_pcb"
+    board.write_text('(kicad_pcb (layers (0 "F.Cu" signal))'
+                     '(footprint "x" (pad "1" smd rect (net "/USB_P")) (pad "2" smd rect (net "/USB_N"))))',
+                     encoding="utf-8")
+    r = CliRunner().invoke(main, ["rules", str(board)])
+    assert r.exit_code == 0 and "/USB_P" in board.with_suffix(".kicad_dru").read_text(encoding="utf-8")

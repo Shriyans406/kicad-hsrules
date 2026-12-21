@@ -42,11 +42,16 @@ def check_board(template: Template, model: BoardModel, er: float = 4.3, match: s
     filled = [z for z in zones if z.points]
     planes = build_planes(model, filled) if filled else {}
     numbers = {name: number for number, name in model.nets.items()}
-    for pair in find_pairs(template, model.nets.values(), match):
+    for pair in find_pairs(template, model.net_names(), match):
+        group = (pair.positive, pair.negative, *pair.data)
+        if not any(x in lengths for x in group):
+            # nothing drawn yet: zero length would match zero length and wrongly pass
+            skipped.add(f"{pair.positive} (no tracks yet)")
+            continue
         p, n = lengths.get(pair.positive, none), lengths.get(pair.negative, none)
         name = f"{pair.positive} / {pair.negative}"
-        nets = {numbers[pair.positive], numbers[pair.negative]}
-        lane_nets = nets | {numbers[x] for x in pair.data}
+        nets = {numbers[x] for x in group[:2] if x in numbers}
+        lane_nets = nets | {numbers[x] for x in pair.data if x in numbers}
         for rule in template.rules:
             if rule.applies_to != pair.pair_id:
                 continue
