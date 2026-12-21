@@ -14,7 +14,7 @@ from .generate import Stackup, build_dru, delay_ps_per_mm, find_pairs
 from .kicad import find_kicad_cli, run_drc
 from .impedance import ImpedanceError, impedance, width_for_impedance
 from .lengths import net_lengths
-from .menu import choose
+from .menu import choose, recover
 from .reader import load_board
 from .report import github_errors, to_html, to_markdown
 from .settings import load_settings, save_settings
@@ -90,14 +90,18 @@ def main(ctx):
             return
         banner(__version__)
         while (words := choose()) is not None:
-            try:
-                main.main(words, standalone_mode=False)
-            except click.ClickException as e:
-                e.show()
-            except SystemExit:
-                pass  # a failed check is a result here, not a reason to close the menu
-            except click.Abort:
-                break
+            while words:
+                try:
+                    main.main(words, standalone_mode=False)
+                    break
+                except click.ClickException as e:
+                    e.show()
+                    words = recover(words, e.format_message())  # a fix to try, or None to stop
+                except SystemExit:
+                    break  # a failed check is a result here, not a reason to close the menu
+                except click.Abort:
+                    break
+            click.pause("Press any key to go back to the menu ...")
 
 
 @main.command()

@@ -146,3 +146,12 @@ def choose() -> list[str] | None:
         return words + [board, *extra]
 
 
+def recover(words: list[str], problem: str) -> list[str] | None:
+    """Fix a failed command on the spot. Returns new words to try, or None to give up."""
+    if words[0] in ("check", "rules") and "No net pairs" in problem:
+        part = ask_line("Type part of your signal's net name, for example DATA (empty to go back)")
+        return words + ["--match", f"*{part.strip()}*"] if part and part.strip() else None
+    if words[0] == "rules" and "already exists" in problem:
+        if pick("A rules file is already there. Replace it?", [("Yes, replace it", True), ("No", False)]):
+            return words + ["--force"]
+    return None

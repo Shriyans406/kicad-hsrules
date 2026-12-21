@@ -97,6 +97,32 @@ def test_numbers_are_checked_where_they_are_typed():
     assert "number" in menu._positive("abc") and "greater than 0" in menu._positive("-1")
 
 
+def test_a_failed_match_is_fixed_by_asking_for_part_of_the_name(monkeypatch):
+    answers(monkeypatch, "DATA", "  ")
+    assert menu.recover(["check", "b", "--for", "pcie"], "No net pairs matching ...") == \
+        ["check", "b", "--for", "pcie", "--match", "*DATA*"]
+    assert menu.recover(["check", "b"], "No net pairs matching ...") is None
+
+
+def test_an_existing_rules_file_can_be_replaced(monkeypatch):
+    answers(monkeypatch, True, False)
+    assert menu.recover(["rules", "b"], "b.kicad_dru already exists") == ["rules", "b", "--force"]
+    assert menu.recover(["rules", "b"], "b.kicad_dru already exists") is None
+    assert menu.recover(["scan", "b"], "something else") is None
+
+
+def test_the_screen_retries_a_check_after_the_fix(folder, monkeypatch):
+    """The whole loop: a wrong interface fails, the person types part of the name, and it runs."""
+    board = str(folder / "x.kicad_pcb")
+    wanted = iter([["check", board, "--for", "pcie"], None])
+    monkeypatch.setattr(cli, "interactive", lambda: True)
+    monkeypatch.setattr(cli, "choose", lambda: next(wanted))
+    monkeypatch.setattr(click, "pause", lambda *a, **k: None)
+    answers(monkeypatch, "USB")
+    r = CliRunner().invoke(main, [])
+    assert "hsrules" in r.output and "No net pairs" in r.output and "Check: pcie" in r.output
+
+
 @contextlib.contextmanager
 def real_keys(monkeypatch, *typed):
     """The real menus, fed with key presses one prompt at a time."""
