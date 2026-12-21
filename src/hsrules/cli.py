@@ -82,7 +82,7 @@ def main(ctx):
                  hsrules setup                 tell it about your board once
                  hsrules rules BOARD           write the KiCad rules file
                  hsrules check BOARD           check the routed board
-    Or just run  hsrules  for a guided menu.
+    Or just run  hsrules  for the guided screen: arrow keys, or type a word.
     """
     if ctx.invoked_subcommand is None:
         if not interactive():

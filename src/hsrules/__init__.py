@@ -1,3 +1,3 @@
 """hsrules: KiCad high-speed rule generator and board checker."""
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
