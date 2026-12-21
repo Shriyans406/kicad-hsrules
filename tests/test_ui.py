@@ -55,3 +55,10 @@ def test_several_can_be_ticked_and_a_bad_line_is_refused():
         assert pick_many("Which?", MENU, **k) == ["scan", "quit"]
     with _typed("\r\rabc\r") as k:
         assert ask_line("Name?", lambda t: True if t.strip() else "type something", **k) == "abc"
+
+
+def test_banner_shows_the_name_and_version(capsys):
+    from hsrules.ui import banner
+    banner("9.9.9")
+    out = capsys.readouterr().out
+    assert "hsrules" in out and "9.9.9" in out and "arrow keys" in out

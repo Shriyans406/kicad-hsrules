@@ -4,6 +4,7 @@ import sys
 import click
 import questionary
 from rich.console import Console
+from rich.panel import Panel
 from rich.prompt import FloatPrompt, Prompt
 from rich.table import Table
 from rich.theme import Theme
@@ -28,9 +29,11 @@ def pick(message, choices, **kw):
 
 
 def pick_many(message, choices, **kw):
-    """Like pick, but several can be ticked with the space bar. Returns a list, or None on Ctrl-C."""
+    """Like pick, but several can be ticked with the space bar. A choice may be (label, value, ticked).
+    Returns a list, or None on Ctrl-C."""
     return questionary.checkbox(
-        message, [questionary.Choice(label, value) for label, value in choices], style=STYLE,
+        message, [questionary.Choice(label, value, checked=bool(rest and rest[0])) for label, value, *rest in choices],
+        style=STYLE,
         instruction="(space ticks, enter confirms)", **kw).ask()
 
 
@@ -38,6 +41,13 @@ def ask_line(message, valid=None, default="", **kw):
     """Ask for a line of text. valid(text) returns True, or a message that is shown while the person retypes."""
     return questionary.text(message, default=default, style=STYLE,
                             validate=(lambda t: valid(t)) if valid else None, **kw).ask()
+
+
+def banner(version):
+    console.print(Panel.fit(
+        f"[title]hsrules[/] [hint]{version}[/]\nCheck your fast KiCad signals before the board is made.\n"
+        "[hint]Move with the arrow keys, or type a word. Ctrl-C goes back.[/]",
+        border_style="cyan", padding=(1, 3)))
 
 
 def interactive() -> bool:
