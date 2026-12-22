@@ -100,3 +100,9 @@ def test_rules_work_before_any_routing(tmp_path):
                      encoding="utf-8")
     r = CliRunner().invoke(main, ["rules", str(board)])
     assert r.exit_code == 0 and "/USB_P" in board.with_suffix(".kicad_dru").read_text(encoding="utf-8")
+
+
+def test_a_skew_failure_names_the_shorter_wire():
+    findings, _ = run_check("usb_skewed")
+    skew = next(f for f in findings if f.kind == "skew")
+    assert skew.note == "/USB_P is the shorter one"

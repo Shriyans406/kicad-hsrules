@@ -18,6 +18,8 @@ class Finding:
     limit: float
     unit: str
     where: str = ""
+    kind: str = ""  # the kind of template rule, used to explain a failure
+    note: str = ""  # extra help for a failure, too long for the table
 
     def _text(self, number) -> str:
         return f"{number:.3f} {self.unit}" if self.unit else f"{number:g}"
@@ -55,7 +57,7 @@ def check_board(template: Template, model: BoardModel, er: float = 4.3, match: s
         for rule in template.rules:
             if rule.applies_to != pair.pair_id:
                 continue
-            where = ""
+            where = note = ""
             label = name
             if pair.data and rule.kind in ("reference_plane", "lane_skew", "lane_vias"):
                 label = f"byte lane {pair.lane}: {pair.positive}"
@@ -71,7 +73,8 @@ def check_board(template: Template, model: BoardModel, er: float = 4.3, match: s
                 off = {x: abs(lengths.get(x, none).total - strobe) for x in pair.data}
                 worst = max(off, key=off.get)
                 actual, limit, unit = off[worst], rule.value, "mm"
-                what = f"worst of {len(pair.data)} data nets is off from DQS by"
+                longer = lengths.get(worst, none).total > strobe
+                what = f"worst of {len(pair.data)} data nets is {'longer' if longer else 'shorter'} than DQS by"
                 where = f"({worst})"
             elif rule.kind == "lane_vias" and pair.data:
                 every = (pair.positive, pair.negative, *pair.data)
@@ -90,6 +93,8 @@ def check_board(template: Template, model: BoardModel, er: float = 4.3, match: s
                     where = f"first at x {bad[0][0]:.1f}, y {bad[0][1]:.1f}"
             elif rule.kind == "skew":
                 actual, limit, what, unit = abs(p.total - n.total), skew_limit_mm(rule, er), "skew", "mm"
+                if actual > 0:
+                    note = f"{pair.positive if p.total < n.total else pair.negative} is the shorter one"
             elif rule.kind == "via_count":
                 actual, limit, what, unit = max(p.vias, n.vias), int(rule.value), "vias per net", ""
             elif rule.kind == "length":
@@ -98,5 +103,5 @@ def check_board(template: Template, model: BoardModel, er: float = 4.3, match: s
                 skipped.add(rule.id)
                 continue
             ok = actual < limit if rule.kind == "reference_plane" else actual <= limit
-            findings.append(Finding(rule.id, label, ok, what, actual, limit, unit, where))
+            findings.append(Finding(rule.id, label, ok, what, actual, limit, unit, where, rule.kind, note))
     return findings, sorted(skipped)
