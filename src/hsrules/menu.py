@@ -94,7 +94,7 @@ def _positive(text: str):
 def ask_stackup(board: str, interfaces: list[str]) -> list[str] | None:
     """Words for the trace width rules. [] means skip them, None means the person went back."""
     saved = load_settings()
-    if saved.get("layer") and saved.get("height") is not None:
+    if saved.get("layer") and saved.get("height") is not None and saved.get("gap") is not None:
         hint("Using the layer details you saved with setup.")
         return []
     want = pick("Also write trace width rules? They need your layer heights.",
