@@ -75,3 +75,22 @@ def test_back_at_the_stage_question_does_nothing_more(board, monkeypatch):
     ran, run = recorder()
     guide.guide(run, str(board))
     assert [w[0] for w in ran] == ["scan"]
+
+
+def test_finished_gives_a_verdict_saves_a_report_and_asks_kicad(board, monkeypatch, capsys):
+    answers(monkeypatch, "finished", False, True)
+    monkeypatch.setattr(guide, "find_kicad_cli", lambda: "kicad-cli")
+    ran, run = recorder()
+    guide.guide(run, str(board))
+    assert [w[0] for w in ran] == ["scan", "rules", "drc"]
+    assert board.with_name("hsrules-report-usb2.html").read_text(encoding="utf-8").startswith("<!")
+    assert "Not ready: 2 of 2" in capsys.readouterr().out
+
+
+def test_finished_without_kicad_still_checks(board, monkeypatch, capsys):
+    answers(monkeypatch, "finished", False, False)
+    monkeypatch.setattr(guide, "find_kicad_cli", lambda: None)
+    ran, run = recorder()
+    guide.guide(run, str(board))
+    assert [w[0] for w in ran] == ["scan", "rules"]
+    assert "skipped" in capsys.readouterr().out and not board.with_name("hsrules-report-usb2.html").exists()

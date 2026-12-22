@@ -6,6 +6,8 @@ from rich.markup import escape
 from . import menu
 from .advice import explain
 from .check import check_board
+from .kicad import find_kicad_cli
+from .report import to_html
 from .settings import load_settings
 from .template import find_template, load_template
 from .ui import console, hint, pick, show_findings
@@ -75,6 +77,44 @@ def _explain(findings):
         console.print(f"  [ok]Fix:[/] {escape(fix)}")
 
 
+def _save_report(board, results):
+    for template, findings, skipped in results:
+        out = Path(board).with_name(f"hsrules-report-{template.interface}.html")
+        unverified = sum(not r.verified for r in template.rules)
+        try:
+            out.write_text(to_html(Path(board).name, template.interface, findings, skipped, unverified),
+                           encoding="utf-8")
+        except OSError as e:
+            console.print(f"[bad]Could not write the report:[/] {escape(str(e))}")
+            return
+        hint(f"Report saved to {escape(str(out))}")
+
+
+def _finished(run, board, model, signals):
+    for s in signals:
+        if s.routed < len(s.pairs):
+            console.print(f"[warn]{s.interface}: {len(s.pairs) - s.routed} of {len(s.pairs)} pairs "
+                          "are not fully drawn yet.[/]")
+    results = _check(board, model, signals)
+    failed = [f for _, findings, _ in results for f in findings if not f.ok]
+    _explain(failed)
+    if results and pick("Save a web page report you can send to others?", [("Yes", True), ("No", False)]):
+        _save_report(board, results)
+    if find_kicad_cli() is None:
+        hint("KiCad's own check was skipped: kicad-cli was not found.")
+    else:
+        hint("Now asking KiCad to run its own check. This can take a while.")
+        run(["drc", board])
+    total = sum(len(findings) for _, findings, _ in results)
+    unfinished = any(s.routed < len(s.pairs) for s in signals)
+    if failed:
+        console.print(f"\n[bad]Not ready: {len(failed)} of {total} hsrules checks failed.[/]")
+    elif unfinished or not results:
+        console.print("\n[warn]Not finished: some wires are still missing.[/]")
+    else:
+        console.print(f"\n[ok]All {total} hsrules checks passed.[/] See the notes above for what was not checked.")
+
+
 def guide(run, board=None):
     """run(words) runs one hsrules command and returns False if it could not."""
     board = board or menu.ask_board(menu._session.get("board"))
@@ -104,3 +144,6 @@ def guide(run, board=None):
         _next("Fix what is listed above." if failed else "The wires drawn so far are fine. Carry on routing.",
               "Press B to refill the ground zones and save.",
               "Start the guide again. Choose Finished when every wire is drawn.")
+    elif stage == "finished":
+        if _write_rules(run, board, names, replace_question=False):
+            _finished(run, board, model, signals)
