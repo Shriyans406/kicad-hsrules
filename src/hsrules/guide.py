@@ -71,7 +71,8 @@ def _explain(findings):
         console.print(f"\n[bad]{escape(meaning)}[/]")
         for f in failed[:5]:
             note = f"; {f.note}" if f.note else ""
-            console.print(f"  {escape(f.pair)}: {escape(f.measured)}, limit {f.allowed}{escape(note)}")
+            limit = f", limit {f.allowed}" if f.limit else ""  # "limit 0" reads badly for a count
+            console.print(f"  {escape(f.pair)}: {escape(f.measured)}{limit}{escape(note)}")
         if len(failed) > 5:
             hint(f"  and {len(failed) - 5} more, listed in the table above")
         console.print(f"  [ok]Fix:[/] {escape(fix)}")

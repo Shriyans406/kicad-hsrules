@@ -14,6 +14,7 @@ from .generate import Stackup, build_dru, delay_ps_per_mm, find_pairs
 from .kicad import find_kicad_cli, run_drc
 from .impedance import ImpedanceError, impedance, width_for_impedance
 from .lengths import net_lengths
+from .guide import guide as run_guide
 from .menu import choose, recover
 from .reader import load_board
 from .report import github_errors, to_html, to_markdown
@@ -78,7 +79,8 @@ def main(ctx):
     """hsrules: KiCad high-speed rule generator and board checker.
 
     \b
-    Start here:  hsrules scan                  see what is on your board
+    Start here:  hsrules guide                 be walked through it step by step
+                 hsrules scan                  see what is on your board
                  hsrules setup                 tell it about your board once
                  hsrules rules BOARD           write the KiCad rules file
                  hsrules check BOARD           check the routed board
@@ -388,6 +390,28 @@ def drc(board):
         return
     table("KiCad violations", ["type", "count"], [[k, v] for k, v in found.most_common()])
     raise SystemExit(1)
+
+
+@main.command()
+@click.argument("board", required=False, type=click.Path(exists=True, dir_okay=False))
+def guide(board):
+    """Be guided: say where you are and the right steps are run for you."""
+    if not interactive():
+        raise click.ClickException("The guide asks questions, so it needs a real terminal window.")
+
+    def run(words):
+        try:
+            main.main(words, standalone_mode=False)
+        except SystemExit:
+            pass  # failed checks are a result, the guide carries on
+        except click.ClickException as e:
+            e.show()
+            return False
+        return True
+    try:
+        run_guide(run, board)
+    except (ValueError, OSError) as e:
+        raise click.ClickException(f"Could not finish: {e}")
 
 
 @main.command()

@@ -13,6 +13,8 @@ BACK = "__back__"
 
 # (word to type, what the menu says, command words, needs a board, ask which interfaces, what it does)
 ACTIONS = [
+    ("guide", "Guide me, I am not sure what to do", ["guide"], False, None,
+     "Asks where you are with the board, runs the right steps and explains what to fix."),
     ("scan", "See what is on my board", ["scan"], True, None,
      "Lists the fast signals on the board, whether they have tracks yet, and the layer heights."),
     ("rules", "Write the KiCad rules file", ["rules"], True, "many",

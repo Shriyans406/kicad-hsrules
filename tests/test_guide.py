@@ -94,3 +94,23 @@ def test_finished_without_kicad_still_checks(board, monkeypatch, capsys):
     guide.guide(run, str(board))
     assert [w[0] for w in ran] == ["scan", "rules"]
     assert "skipped" in capsys.readouterr().out and not board.with_name("hsrules-report-usb2.html").exists()
+
+
+def test_the_guide_command_runs_the_real_commands(board, monkeypatch):
+    from click.testing import CliRunner
+
+    from hsrules import cli
+    monkeypatch.setattr(cli, "interactive", lambda: True)
+    monkeypatch.setattr(guide, "find_kicad_cli", lambda: None)
+    answers(monkeypatch, "finished", False, False)
+    r = CliRunner().invoke(cli.main, ["guide", str(board)])
+    assert r.exit_code == 0 and board.with_suffix(".kicad_dru").exists()
+    assert "Fast signals found" in r.output and "Not ready" in r.output
+
+
+def test_the_guide_needs_a_terminal():
+    from click.testing import CliRunner
+
+    from hsrules.cli import main
+    r = CliRunner().invoke(main, ["guide"])
+    assert r.exit_code == 1 and "real terminal" in r.output
