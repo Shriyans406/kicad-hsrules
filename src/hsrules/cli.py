@@ -19,7 +19,7 @@ from .reader import load_board
 from .report import github_errors, to_html, to_markdown
 from .settings import load_settings, save_settings
 from .template import TemplateError, builtin_names, find_template, load_template
-from .ui import ask, banner, console, hint, interactive, table
+from .ui import ask, banner, console, hint, interactive, show_findings, table
 
 
 def _template(spec):
@@ -342,13 +342,7 @@ def check(board, interface, match, er, ground, as_json, report):
         click.echo(json.dumps({"ok": not failed, "findings": [asdict(f) for f in findings],
                                "not_checked": skipped}, indent=2))
     else:
-        table(f"Check: {tpl.interface}", ["result", "rule", "pair", "measured", "limit"],
-              [["[ok]PASS[/]" if f.ok else "[bad]FAIL[/]", f.rule, escape(f.pair), escape(f.measured), f.allowed]
-               for f in findings])
-        if skipped:
-            hint(f"Not checked: {', '.join(skipped)}")
-        if {"reference_plane", "return_via"} & set(skipped):
-            hint("Ground checks need a filled ground zone: in KiCad press B, then save.")
+        show_findings(tpl.interface, findings, skipped)
         if failed:
             console.print(f"[bad]{len(failed)} of {len(findings)} checks failed.[/]")
         else:

@@ -4,6 +4,7 @@ import sys
 import click
 import questionary
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.prompt import FloatPrompt, Prompt
 from rich.table import Table
@@ -87,6 +88,17 @@ def table(title, columns, rows):
     for row in rows:
         t.add_row(*[str(cell) for cell in row])
     console.print(t)
+
+
+def show_findings(title, findings, skipped):
+    """The PASS and FAIL table, and what could not be checked."""
+    table(f"Check: {title}", ["result", "rule", "pair", "measured", "limit"],
+          [["[ok]PASS[/]" if f.ok else "[bad]FAIL[/]", f.rule, escape(f.pair), escape(f.measured), f.allowed]
+           for f in findings])
+    if skipped:
+        hint(f"Not checked: {escape(', '.join(skipped))}")
+    if {"reference_plane", "return_via"} & set(skipped):
+        hint("Ground checks need a filled ground zone: in KiCad press B, then save.")
 
 
 def hint(text):
