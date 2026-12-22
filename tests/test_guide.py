@@ -58,3 +58,20 @@ def test_a_board_without_fast_signals_explains_the_names_needed(tmp_path, monkey
     ran, run = recorder()
     guide.guide(run, str(empty))
     assert "_P and _N" in capsys.readouterr().out and [w[0] for w in ran] == ["scan"]
+
+
+def test_routing_checks_the_wires_and_explains_each_failure(board, monkeypatch, capsys):
+    answers(monkeypatch, "routing", False)  # no width rules
+    ran, run = recorder()
+    guide.guide(run, str(board))
+    out = capsys.readouterr().out
+    assert [w[0] for w in ran] == ["scan", "rules"]
+    assert "not the same length" in out and "/USB_P is the shorter one" in out and "Fix:" in out
+    assert "jumps between layers too many times" in out
+
+
+def test_back_at_the_stage_question_does_nothing_more(board, monkeypatch):
+    answers(monkeypatch, menu.BACK)
+    ran, run = recorder()
+    guide.guide(run, str(board))
+    assert [w[0] for w in ran] == ["scan"]
