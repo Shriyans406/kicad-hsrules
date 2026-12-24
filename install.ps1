@@ -5,8 +5,16 @@
     $source = "https://github.com/Shriyans406/kicad-hsrules/archive/refs/heads/main.zip"
     if ($env:HSRULES_SOURCE) { $source = $env:HSRULES_SOURCE }  # used to test a local copy
 
+    # uv brings its own Python, so nothing else has to be installed first
     if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
-        throw "uv was not found."
+        Write-Host "Getting uv, the tool that installs hsrules ..."
+        # in its own PowerShell, so that uv's script cannot close this window
+        powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/install.ps1 | iex"
+        $uvHome = if ($env:UV_INSTALL_DIR) { $env:UV_INSTALL_DIR } else { Join-Path $HOME ".local\bin" }
+        $env:Path = "$uvHome;$env:Path"
+        if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
+            throw "uv could not be installed. Check your internet connection and run this again."
+        }
     }
 
     Write-Host "Installing hsrules ..."

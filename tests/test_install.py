@@ -9,11 +9,12 @@ ROOT = Path(__file__).parent.parent
 windows = pytest.mark.skipif(os.name != "nt", reason="the installer is for Windows")
 
 
-def run_script(name, folder, uv_exit=0):
+def run_script(name, folder, uv_exit=0, with_uv=True):
     """Run a script the way  irm ... | iex  does, with stand-ins for uv and hsrules that log their words."""
     log = folder / "log.txt"
-    (folder / "uv.cmd").write_text(
-        f'@echo off\r\necho uv %*>>"{log}"\r\nif "%2"=="dir" echo {folder}\r\nexit /b {uv_exit}\r\n')
+    if with_uv:
+        (folder / "uv.cmd").write_text(
+            f'@echo off\r\necho uv %*>>"{log}"\r\nif "%2"=="dir" echo {folder}\r\nexit /b {uv_exit}\r\n')
     (folder / "hsrules.cmd").write_text(f'@echo off\r\necho hsrules %*>>"{log}"\r\necho hsrules, version 9.9.9\r\n')
     env = {**os.environ, "PATH": f"{folder};{os.environ['SystemRoot']}\\System32", "HSRULES_SOURCE": ""}
     command = f"Get-Content -Raw '{ROOT / name}' | Invoke-Expression; Write-Host 'terminal still open'"
@@ -41,3 +42,24 @@ def test_install_gets_the_newest_copy_from_github(tmp_path):
 def test_a_failed_install_says_so(tmp_path):
     r, _ = run_script("install.ps1", tmp_path, uv_exit=1)
     assert "could not be installed" in r.stderr
+
+
+@windows
+def test_uv_is_fetched_when_it_is_missing(tmp_path, monkeypatch):
+    home = tmp_path / "uvhome"
+    home.mkdir()
+    # a stand-in for the download: it only drops a uv where the real one would go
+    (tmp_path / "powershell.cmd").write_text(
+        f'@echo off\r\necho @echo off^& if "%%2"=="dir" echo {tmp_path}>"{home}\\uv.cmd"\r\n')
+    monkeypatch.setenv("UV_INSTALL_DIR", str(home))
+    r, _ = run_script("install.ps1", tmp_path, with_uv=False)
+    assert r.returncode == 0, r.stderr
+    assert "Getting uv" in r.stdout and (home / "uv.cmd").exists()
+
+
+@windows
+def test_no_uv_and_no_download_is_explained(tmp_path, monkeypatch):
+    (tmp_path / "powershell.cmd").write_text("@echo off\r\n")
+    monkeypatch.setenv("UV_INSTALL_DIR", str(tmp_path / "nothing"))
+    r, _ = run_script("install.ps1", tmp_path, with_uv=False)
+    assert "uv could not be installed" in r.stderr
