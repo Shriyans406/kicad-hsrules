@@ -25,3 +25,22 @@ jobs:
       - uses: ./
         with:
           board: tests/boards/pair_basic/pair_basic.kicad_pcb
+  windows-install:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      # the same pipe a person uses, in Windows PowerShell 5.1, on a machine without uv
+      - name: Install, use, update and uninstall
+        shell: powershell
+        env:
+          HSRULES_SOURCE: ${{ github.workspace }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          Get-Content -Raw install.ps1 | Invoke-Expression
+          hsrules --version
+          hsrules doctor
+          hsrules scan tests\boards\usb_skewed\usb_skewed.kicad_pcb
+          if ($LASTEXITCODE -ne 0) { throw "the installed hsrules could not scan a board" }
+          Get-Content -Raw install.ps1 | Invoke-Expression
+          Get-Content -Raw uninstall.ps1 | Invoke-Expression
+          if (Get-Command hsrules -ErrorAction SilentlyContinue) { throw "hsrules is still there" }

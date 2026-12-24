@@ -88,3 +88,10 @@ def test_a_folder_missing_from_the_path_is_added(tmp_path):
 def test_uninstall_removes_the_tool(tmp_path):
     r, log = run_script("uninstall.ps1", tmp_path)
     assert "uv tool uninstall hsrules" in log and "hsrules is removed" in r.stdout
+
+
+def test_github_tries_the_real_install_on_windows():
+    import yaml
+    job = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]["windows-install"]
+    assert job["runs-on"] == "windows-latest"
+    assert "install.ps1 | Invoke-Expression" in job["steps"][-1]["run"]
