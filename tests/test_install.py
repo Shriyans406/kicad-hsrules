@@ -24,7 +24,7 @@ def run_script(name, folder, uv_exit=0, with_uv=True):
     return r, log.read_text() if log.exists() else ""
 
 
-@pytest.mark.parametrize("name", ["install.ps1"])
+@pytest.mark.parametrize("name", ["install.ps1", "uninstall.ps1"])
 def test_scripts_are_plain_ascii_and_never_close_the_terminal(name):
     text = (ROOT / name).read_text(encoding="ascii")  # Windows PowerShell 5.1 garbles anything else
     assert not any(line.strip().startswith("exit") for line in text.splitlines())
@@ -82,3 +82,9 @@ def test_a_folder_missing_from_the_path_is_added(tmp_path):
     r, log = run_script("install.ps1", tmp_path, with_uv=False)
     assert r.returncode == 0, r.stderr
     assert "uv tool update-shell" in log
+
+
+@windows
+def test_uninstall_removes_the_tool(tmp_path):
+    r, log = run_script("uninstall.ps1", tmp_path)
+    assert "uv tool uninstall hsrules" in log and "hsrules is removed" in r.stdout
