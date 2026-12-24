@@ -414,12 +414,16 @@ def guide(board):
         raise click.ClickException(f"Could not finish: {e}")
 
 
+UPDATE = "irm https://raw.githubusercontent.com/Shriyans406/kicad-hsrules/main/install.ps1 | iex"
+
+
 @main.command()
 def doctor():
     """Check that everything hsrules needs is in place."""
     kicad = find_kicad_cli()
     settings = Path.cwd() / "hsrules.toml"
     rows = [
+        ["hsrules", "[ok]OK[/]", f"version {__version__}"],
         ["Built-in interfaces", "[ok]OK[/]" if builtin_names() else "[bad]MISSING[/]", ", ".join(builtin_names())],
         ["KiCad (kicad-cli)", "[ok]OK[/]" if kicad else "[warn]NOT FOUND[/]",
          escape(kicad) if kicad else "Needed only for  hsrules drc . Install KiCad 8 or newer."],
@@ -427,3 +431,5 @@ def doctor():
          escape(str(settings)) if settings.exists() else "Run  hsrules setup"],
     ]
     table("hsrules doctor", ["check", "status", "detail"], rows)
+    hint("To update on Windows, run this in PowerShell:")
+    console.print(UPDATE, soft_wrap=True, highlight=False)  # one line, so it can be copied

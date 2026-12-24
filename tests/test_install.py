@@ -95,3 +95,13 @@ def test_github_tries_the_real_install_on_windows():
     job = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]["windows-install"]
     assert job["runs-on"] == "windows-latest"
     assert "install.ps1 | Invoke-Expression" in job["steps"][-1]["run"]
+
+
+def test_doctor_gives_the_update_command_on_one_line():
+    from click.testing import CliRunner
+
+    from hsrules import __version__
+    from hsrules.cli import UPDATE, main
+    r = CliRunner().invoke(main, ["doctor"])
+    assert __version__ in r.output and UPDATE in r.output.splitlines()
+    assert "Shriyans406/kicad-hsrules/main/install.ps1" in UPDATE
