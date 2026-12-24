@@ -1,0 +1,43 @@
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).parent.parent
+windows = pytest.mark.skipif(os.name != "nt", reason="the installer is for Windows")
+
+
+def run_script(name, folder, uv_exit=0):
+    """Run a script the way  irm ... | iex  does, with stand-ins for uv and hsrules that log their words."""
+    log = folder / "log.txt"
+    (folder / "uv.cmd").write_text(
+        f'@echo off\r\necho uv %*>>"{log}"\r\nif "%2"=="dir" echo {folder}\r\nexit /b {uv_exit}\r\n')
+    (folder / "hsrules.cmd").write_text(f'@echo off\r\necho hsrules %*>>"{log}"\r\necho hsrules, version 9.9.9\r\n')
+    env = {**os.environ, "PATH": f"{folder};{os.environ['SystemRoot']}\\System32", "HSRULES_SOURCE": ""}
+    command = f"Get-Content -Raw '{ROOT / name}' | Invoke-Expression; Write-Host 'terminal still open'"
+    powershell = shutil.which("powershell")
+    r = subprocess.run([powershell, "-NoProfile", "-Command", command], env=env, capture_output=True, text=True,
+                       timeout=60)
+    return r, log.read_text() if log.exists() else ""
+
+
+@pytest.mark.parametrize("name", ["install.ps1"])
+def test_scripts_are_plain_ascii_and_never_close_the_terminal(name):
+    text = (ROOT / name).read_text(encoding="ascii")  # Windows PowerShell 5.1 garbles anything else
+    assert not any(line.strip().startswith("exit") for line in text.splitlines())
+
+
+@windows
+def test_install_gets_the_newest_copy_from_github(tmp_path):
+    r, log = run_script("install.ps1", tmp_path)
+    assert r.returncode == 0, r.stderr
+    assert "tool install --force --reinstall --python 3.13" in log
+    assert "github.com/Shriyans406/kicad-hsrules/archive/refs/heads/main.zip" in log
+
+
+@windows
+def test_a_failed_install_says_so(tmp_path):
+    r, _ = run_script("install.ps1", tmp_path, uv_exit=1)
+    assert "could not be installed" in r.stderr
