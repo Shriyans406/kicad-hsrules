@@ -20,4 +20,14 @@
     Write-Host "Installing hsrules ..."
     uv tool install --force --reinstall --python 3.13 "hsrules @ $source"
     if ($LASTEXITCODE -ne 0) { throw "hsrules could not be installed. Read the message above." }
+
+    $bin = "$(uv tool dir --bin)".Trim()
+    if (($env:Path -split ";") -notcontains $bin) {
+        uv tool update-shell           # remembers the folder for new terminals
+        $env:Path = "$bin;$env:Path"   # and makes it work in this one
+    }
+    & (Join-Path $bin "hsrules") --version
+    if ($LASTEXITCODE -ne 0) { throw "hsrules was installed but does not start." }
+    Write-Host ""
+    Write-Host "Done. Go to your KiCad project folder and type:  hsrules" -ForegroundColor Green
 }

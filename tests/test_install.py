@@ -63,3 +63,22 @@ def test_no_uv_and_no_download_is_explained(tmp_path, monkeypatch):
     monkeypatch.setenv("UV_INSTALL_DIR", str(tmp_path / "nothing"))
     r, _ = run_script("install.ps1", tmp_path, with_uv=False)
     assert "uv could not be installed" in r.stderr
+
+
+@windows
+def test_hsrules_works_straight_away(tmp_path):
+    r, log = run_script("install.ps1", tmp_path)  # its folder is already on the PATH
+    assert "hsrules --version" in log and "Done." in r.stdout and "terminal still open" in r.stdout
+    assert "update-shell" not in log
+
+
+@windows
+def test_a_folder_missing_from_the_path_is_added(tmp_path):
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    (tmp_path / "uv.cmd").write_text(
+        f'@echo off\r\necho uv %*>>"{tmp_path / "log.txt"}"\r\nif "%2"=="dir" echo {tools}\r\n')
+    (tools / "hsrules.cmd").write_text("@echo off\r\n")
+    r, log = run_script("install.ps1", tmp_path, with_uv=False)
+    assert r.returncode == 0, r.stderr
+    assert "uv tool update-shell" in log
