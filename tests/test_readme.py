@@ -41,3 +41,9 @@ def test_the_github_workflow_uses_inputs_the_action_has():
     step = yaml.safe_load(readme().split("```yaml")[1].split("```")[0])["jobs"]["check"]["steps"][-1]
     assert step["uses"] == f"Shriyans406/kicad-hsrules@v{__version__}"
     assert set(step["with"]) <= set(yaml.safe_load((ROOT / "action.yml").read_text())["inputs"])
+
+
+def test_the_package_carries_the_readme():
+    import tomllib
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    assert project["readme"] == "README.md" and project["urls"]["Source"].endswith("/kicad-hsrules")
