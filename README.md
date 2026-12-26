@@ -107,3 +107,45 @@ irm https://raw.githubusercontent.com/Shriyans406/kicad-hsrules/main/uninstall.p
 ```
 
 Your boards, rules files and reports stay.
+
+## Check a board on every push
+
+Add this file to your board's repository as `.github/workflows/hsrules.yml`. The run fails when a limit is broken and keeps the report.
+
+```yaml
+name: hsrules
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Shriyans406/kicad-hsrules@v1.0.0
+        with:
+          board: path/to/board.kicad_pcb
+          interface: usb2
+```
+
+## Work on the code
+
+```powershell
+git clone https://github.com/Shriyans406/kicad-hsrules
+```
+
+```powershell
+cd kicad-hsrules
+```
+
+```powershell
+python -m venv .venv
+```
+
+```powershell
+.venv\Scripts\pip install -e ".[dev]"
+```
+
+```powershell
+.venv\Scripts\pytest
+```
+
+Python 3.11 or newer. The interface limits are YAML files in `src/hsrules/templates`, each with its sources.

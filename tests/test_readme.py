@@ -33,3 +33,11 @@ def test_its_example_net_names_are_really_found():
             "ethernet": ["ETH_TRD0_P", "ETH_TRD0_N"], "pcie": ["PCIE_RX_P", "PCIE_RX_N"],
             "ddr3": ["DQS0_P", "DQS0_N", "DQ0", "DM0"]}.items():
         assert find_pairs(load_template(find_template(interface)), names), interface
+
+
+def test_the_github_workflow_uses_inputs_the_action_has():
+    import yaml
+    from hsrules import __version__
+    step = yaml.safe_load(readme().split("```yaml")[1].split("```")[0])["jobs"]["check"]["steps"][-1]
+    assert step["uses"] == f"Shriyans406/kicad-hsrules@v{__version__}"
+    assert set(step["with"]) <= set(yaml.safe_load((ROOT / "action.yml").read_text())["inputs"])
