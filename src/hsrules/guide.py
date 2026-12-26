@@ -126,8 +126,8 @@ def guide(run, board=None):
         return
     model, signals = menu._look(board)
     if not signals:
-        hint("Rename the two nets of a pair so they end in _P and _N (for example USB_D_P and USB_D_N), "
-             "then start the guide again.")
+        hint("Rename the two nets of a pair so they say what they are and end in _P and _N "
+             "(for example USB_D_P, ETH_TX_P or PCIE_RX_P), then start the guide again.")
         return
     names = [s.interface for s in signals]
     stage = _stage(signals)
